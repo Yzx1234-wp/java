@@ -393,3 +393,124 @@
   （toast「兑换成功 · 花费 60 积分」、钱包 3900→3840、兑换记录 +1、卡片转「已兑换 1 件」）、
   七页导航回归全 PASS、1440/1024 无横向溢出、JS 异常 0（favicon 404 为项目历史遗留）；
 - eslint 0 error、vite build 通过；后端已重新打包并在 8081 运行。
+
+## 20. 删除游戏乐园 + 好友对战（2026-11-23）
+
+> 本节取代第 19 节之后的导航描述：首页导航从八项减为七项
+> 「功法首页 / 人物介绍 / 秘境首页 / 任务接取 / 商店兑换 / 修炼境界 / 我的主页 / 好友」
+> （商店兑换之后不再有「游戏乐园」，好友页不再有对战）。
+
+### 前端删除
+- 删除 `src/views/Games.vue` 与 `src/components/games/`（ChineseChess.vue / Gomoku.vue 整目录）；
+- 路由移除 /games（import、路由项、NEED_TOKEN）；八个页面 topnav 移除「游戏乐园」按钮与 goGames；
+- Friends.vue 移除全部对战：⚔ 发起对战按钮、「发起对战」「战书与战况」右栏、竞技场 Teleport 弹层、
+  对战 script 状态/轮询/函数，布局由三栏改两栏（fr-body 330px + 1fr，≤1200px 仍折叠）；
+- `api/friend.js` 删除 7 个 battle* 接口函数。
+
+### 后端删除
+- FriendController 删 /battle/list|create|accept|decline|detail|move|finish 七个接口及 currentPoints
+  （原仅为对战服务）；FriendService/Impl 删对战方法与 battleVO/myTurn/mustBeOpponent/parseMoves；
+- 删除 `entity/FriendBattle.java`、`mapper/FriendBattleMapper.java`；
+- QuestController /points 与 ShopServiceImpl.availablePoints 去掉 battleDelta，
+  积分口径回归「任务+秘境累计发放 - 商店兑换消耗」；
+- schema.sql 删 13.4 friend_battle 建表；老库已执行 `DROP TABLE IF EXISTS friend_battle`。
+
+### 已实测（2026-11-23）
+- 前端 eslint 0 error、vite build 通过（79 模块）；
+- 后端 mvn package 成功并已在 8081 重启（旧进程占 jar 需先杀再打包）；
+- curl 验证：/api/friends/battle/* 返回 code:404 接口不存在；/quests/points 返回
+  points=earned-spent（admin 4600-840=3760，无 battleDelta 字段）；/friends/list 正常。
+
+## 21. 好友论道改独立页面（2026-11-23）
+
+- Friends.vue 删除中间「在左侧选择一位道友，开始论道」聊天面板与全部聊天状态/轮询；
+  布局改双栏（左：寻访修士+收到申请，右：我的道友，max-width 980px）；
+- 好友列表每行新增金色「论道」按钮 → 跳转 `/friends/chat?user=xxx`；
+- 新增 `src/views/Chat.vue` 论道页：从好友列表解析对话对象（非好友/缺参自动回 /friends）、
+  聊天盒 2.5 秒轮询、回车发送、自动滚底、输入框自动聚焦、「← 返回好友」按钮；
+- 路由：`/friends/chat`（name=chat），已加入 NEED_TOKEN 守卫；
+- 已实测：eslint 0 error、vite build 通过；vite dev 对 Chat.vue/Friends.vue transform 200。
+
+## 22. 我的主页新增「我的背包」（2026-11-23）
+
+- 后端：ProfileController 新增 GET /api/profile/backpack（需登录）；ProfileService(+Impl).myBackpack
+  读 shop_order 按商品聚合（件数 count / 合计消耗 spent / 最近兑换 latestAt），
+  联 shop_item 补卡面 glyph/品阶 grade/简介 desc（商品被后台删除时回退订单留档字段）；
+- 前端：api/profile.js 新增 myBackpackApi；Profile.vue 页签由三个扩为四个
+  「我的任务 / 我的秘境 / 修炼动态 / 我的背包」：列表展示 卡面图标+名称(×件数)+分类/品阶+最近兑换时间
+  +共花积分，空态引导去宝库；
+- 已实测：mvn package 重启 8081 后 curl admin /backpack 返回 九转还魂丹×3 / spent 840（与钱包口径一致）；
+  未登录 401；eslint 0 error、vite build 通过；vite dev transform 200。
+
+## 23. 无头浏览器实测 + 修复聊天记录查询 bug（2026-11-23）
+
+### 🐛 修复：MP 嵌套 and().or().and() 吞掉 or()（FriendServiceImpl 两处）
+- chatHistory / findRequest 原写法 `.and(k -> k.and(x->A).or().and(x->B))` 实测生成
+  `WHERE ((A) AND (B))`——or() 被 MP 3.5.9 吞掉，双向条件 AND 连接恒为空，
+  导致聊天记录永远查不到（发消息正常、历史为空）。
+- 改为平铺写法：`.and(k -> k.eq(A).eq(B).or().eq(C).eq(D))`（AND 优先级高于 OR，语义正确）。
+- 全项目 grep 确认无其他同类写法残留。以后新增双向 OR 查询务必用平铺写法并跑 SQL 日志验证。
+
+### 无头 Chrome + CDP UI 冒烟测试（脚本 outputs/uitest-smoke.mjs，纯 Node22 原生 WebSocket）
+- 测试数据：临时注册 uitest01 并与 admin 结为道友、对方发一条私信（测完已清理：
+  chat_message/friend/friend_request/star_user 四表删除）；
+- 13 项全部 PASS：主页四页签含背包 / 点开显示 九转还魂丹×3 共花840 / 好友列表有「论道」按钮 /
+  旧聊天面板已移除 / 导航无游戏乐园 / 跳转 /friends?user=xx 论道页 / 名帖+历史消息渲染 /
+  输入发送实时上屏；
+- 后端已重新打包并在 8081 运行（含 bug 修复）；eslint/vite build 通过。
+
+## 24. 新增「万宝拍卖行」（2026-11-23）
+
+导航顺序：… 任务接取 / 商店兑换 / **拍卖行** / 修炼境界 …
+
+### 玩法设计
+- 拍品倒计时竞拍：起拍价 + 加价幅度，出价即**冻结积分**，被反超自动解冻退回；
+- 截拍**懒结算**（任何列表/详情/出价请求先结掉到点拍品，无需定时任务）：
+  最高价者得 → 冻结转实扣（写 shop_order，宝贝自动进「我的背包」）；
+  无人出价流拍。后台可手动「截拍」提前落槌；
+- 积分口径升级：**可用积分 = 任务/秘境累计发放 − 商店兑换消耗 − 竞拍冻结**；
+  /shop/wallet 新增 frozen / bidding 字段，/quests/points 同步扣减 frozen。
+
+### 后端
+- 实体：AuctionLot（当前价/领先人/状态 ACTIVE-SETTLED-FAILED）、AuctionBid（ACTIVE/OUTBID/WON，即冻结账本）；
+- AuctionLotMapper.raisePrice 条件更新兜并发（竞拍中+未截拍+价更高才生效）；
+- AuctionService/Impl：listLots（状态/关键词/排序，含「即将截拍」=1h 内）、lotDetail、
+  placeBid（校验最低价=当前价+幅度、冻结后可用、自己领先不可加价）、myBids、recentWins、frozenPoints；
+- AuctionController /api/auction：list（公开）/ {id} / {id}/bid / mine / wins；
+- AdminAuctionController /api/admin/auction：上新（durationMinutes 算 endAt）/ 截拍 / 删除（有出价不可删）；
+- **shop_order.item_id 放开可空**（拍卖成交可不关联宝库商品，走名称留档进背包）——
+  schema.sql 已改 + DataInitializer.migrateShopOrderItemIdNullable 对老库幂等 ALTER；
+- DataInitializer.seedAuctionLots：auction_lot 空表时自动上架 6 件种子拍品（截拍时间 30min~5h 错开，
+  itemId 关联宝库同名商品）。
+
+### 前端
+- 新增 src/views/Auction.vue：题头规则条 / 钱包（可用+冻结+竞拍中+拍得件数）/
+  状态筛选（竞拍中、即将截拍、已成交、流拍）/ 拍品卡（实时倒计时 hot 脉冲、领先标记、我的冻结出价）/
+  出价弹层（最低价提示、冻结说明）/ 我的竞拍 / 最近成交榜；5s 轮询 + 1s 倒计时；
+- api/auction.js；路由 /auction（NEED_TOKEN）；9 个前台页面导航在「商店兑换」后新增「拍卖行」按钮；
+- 后台新增 admin/AuctionManage.vue（上新表单 + 拍品表格 + 截拍/删除），菜单「拍卖专场」。
+
+### 已实测（2026-11-23，测试数据已清理）
+- eslint 0 error、vite build 通过；mvn package + 8081 重启成功；
+- curl 全链路：出价 150 → frozen=150/available=3610；对方出 200 反超 → admin 解冻回 3760、
+  对方 frozen=200；截拍 → SETTLED/winner/settlePrice=200，对方 spent=200/available=800，
+  背包出现拍品（itemId 空，走留档兜底），mine 记录 WON；
+- 坑①：Lombok 字段 iLead 的 JSON 序列化名是 **ilead**（getILead → ilead），前端要按 ilead 取；
+- 坑②：shop_order.item_id 原为 NOT NULL，拍卖成交未关联商品时插入失败导致结算半途而废
+  （lot/bid 已更新、order 未写入）→ 已放开可空并做老库迁移。
+
+### UI 冒烟测试（2026-11-23 追加，脚本 outputs/uitest-auction.mjs）
+- 无头 Chrome + CDP 实测拍卖行 **18 项断言全 PASS**：商店导航含「拍卖行」/ 跳转 /auction /
+  题头规则条 / 钱包含冻结字段 / 7 张拍品卡 / 倒计时格式 / 出价弹层（最低价=起拍价、冻结提示）/
+  确认出价 200 / 积分扣到 3560 / 卡片「我在领先（200）」/ 我的竞拍「冻结中」；
+- 🐛 测试揪出漏网之鱼：Shop.vue 自身导航「商店兑换」是 active 写法，当初批量 sed 模式没匹配到、
+  文件列表也漏了它 → 商店页没有「拍卖行」入口。已补（active 按钮行 + goAuction）。
+  ⚠ 以后批量改导航：active 态页面的按钮写法不同，必须单独核对每个页面的 nav 块。
+- 测试数据（UI冒烟灵石拍品/出价/admin 消耗记录）已清理，库里剩 6 件种子拍品。
+
+### 懒结算自动到点实测（2026-11-23 追加）
+- 造两个 1 分钟专场：A 有人出价 150 / B 无人出价；到期后仅访问 /auction/list 即自动结算——
+  A → SETTLED winner=admin settlePrice=150（冻结 150 → shop_order 实扣 spent 990、背包+1），
+  B → FAILED 流拍；admin 钱包 frozen 归零、available 全程 3610 不变，mine 记录 WON。测试数据已清理。
+- 坑：curl 查询串里的中文必须 URL 编码（--data-urlencode），裸中文会导致请求直接失败。
+- 全站 15 个关键接口回归 HTTP 200；对战接口业务码仍 404（已删）。

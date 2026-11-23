@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -43,6 +44,8 @@ public class DataInitializer implements CommandLineRunner {
         }
         migrateUserPasswordAndPermission();
         migrateCharacterAvatarColumn();
+        migrateShopOrderItemIdNullable();
+        seedAuctionLots();
     }
 
     /**
@@ -120,6 +123,69 @@ public class DataInitializer implements CommandLineRunner {
                     path, name));
         } catch (Exception ignored) {
             // 迁移失败不阻塞启动（如权限不足），业务仍可按旧字段运行
+        }
+    }
+
+    /** 拍卖行种子专场（幂等）：auction_lot 空表时上架 6 件拍品，截拍时间错开 */
+    private void seedAuctionLots() {
+        try {
+            Integer cnt = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM auction_lot", Integer.class);
+            if (cnt == null || cnt > 0) {
+                return;
+            }
+            // 名称 / 分类 / 品阶 / 卡面 / 起拍价 / 加价幅度 / 拍卖时长(分钟) / 简介
+            Object[][] seeds = {
+                    {"九转还魂丹", "丹药", "绝世", "💊", 200, 10, 30,
+                            "万宝阁镇行丹药，重伤垂死服之可保性命无碍；拍卖行每季只放出一枚，价高者得。"},
+                    {"聚灵阵盘", "法宝", "上乘", "🔮", 100, 10, 90,
+                            "聚灵符文青铜阵盘，可将居所灵气收拢三成；竞拍入场门槛最低的一件，新人练手首选。"},
+                    {"乾坤袋", "法宝", "一流", "🎒", 150, 10, 45,
+                            "芥子纳须弥的储物法宝；此只为万宝阁特制加容版，可多装三成行囊。"},
+                    {"妖皇尺", "武器", "绝顶", "🪄", 300, 15, 120,
+                            "妖皇成道前随身之物，一尺落下镇压万妖；万宝阁从一位没落妖族手中重金购得。"},
+                    {"星辰剑", "武器", "绝世", "⚔️", 400, 20, 180,
+                            "上界陨铁铸就，剑身封一缕星辰之力，出鞘如银河倒卷；本场压轴重器之一。"},
+                    {"鲲鹏宝术（残卷）", "高级功法", "绝顶", "🐟", 500, 20, 300,
+                            "太古十凶鲲鹏传承残卷，含「大海无量」前半篇；全卷早已失传，此残卷亦是无价。"}
+            };
+            for (Object[] s : seeds) {
+                Long itemId = null;
+                try {
+                    List<Long> ids = jdbcTemplate.queryForList(
+                            "SELECT id FROM shop_item WHERE name = ? LIMIT 1", Long.class, s[0]);
+                    if (!ids.isEmpty()) {
+                        itemId = ids.get(0);
+                    }
+                } catch (Exception ignored) {
+                    // 关联不到宝库商品就留空，成交记录走名称留档
+                }
+                jdbcTemplate.update(
+                        "INSERT INTO auction_lot (item_id, item_name, category, grade, glyph, description, "
+                                + "start_price, step_price, status, start_at, end_at) "
+                                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', NOW(), DATE_ADD(NOW(), INTERVAL ? MINUTE))",
+                        itemId, s[0], s[1], s[2], s[3], s[7], s[4], s[5], s[6]);
+            }
+        } catch (Exception ignored) {
+            // 种子失败不阻塞启动
+        }
+    }
+
+    /**
+     * 老库迁移（幂等）：shop_order.item_id 放开为可空 ——
+     * 拍卖行成交的拍品可能不关联宝库商品，成交记录需走名称留档写入 shop_order。
+     */
+    private void migrateShopOrderItemIdNullable() {
+        try {
+            String nullable = jdbcTemplate.queryForObject(
+                    "SELECT IS_NULLABLE FROM information_schema.COLUMNS "
+                            + "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'shop_order' AND COLUMN_NAME = 'item_id'",
+                    String.class);
+            if ("NO".equals(nullable)) {
+                jdbcTemplate.execute("ALTER TABLE shop_order MODIFY item_id BIGINT NULL "
+                        + "COMMENT '商品 id（拍卖成交未关联商品时为空）'");
+            }
+        } catch (Exception ignored) {
+            // 迁移失败不阻塞启动
         }
     }
 }

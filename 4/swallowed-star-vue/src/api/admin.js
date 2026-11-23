@@ -189,3 +189,12 @@ export const cultivationApi = {
   reset: (username) =>
     request('POST', '/admin/cultivations/' + encodeURIComponent(username) + '/reset')
 }
+
+// ---------- 万宝拍卖行（拍品专场：上新 / 截拍 / 删除） ----------
+
+export const auctionApi = {
+  list: (query) => request('GET', '/admin/auction/list' + qs(query)),
+  create: (body) => request('POST', '/admin/auction/lot', body),
+  close: (id) => request('POST', `/admin/auction/lot/${id}/close`),
+  remove: (id) => request('DELETE', `/admin/auction/lot/${id}`)
+}

@@ -2,10 +2,7 @@ package com.fenglin.springboottest.controller;
 
 import com.fenglin.springboottest.common.Result;
 import com.fenglin.springboottest.entity.User;
-import com.fenglin.springboottest.mapper.QuestAcceptMapper;
-import com.fenglin.springboottest.mapper.RealmSignupMapper;
 import com.fenglin.springboottest.service.FriendService;
-import com.fenglin.springboottest.service.ShopService;
 import com.fenglin.springboottest.service.TokenStore;
 import com.fenglin.springboottest.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,7 +21,7 @@ import java.util.Map;
 
 /**
  * 「大荒交友录 · 好友」接口。
- * 全部需登录（Bearer token）。功能：添加好友 / 站内聊天 / 好友对战（自定义积分注，胜方得积分）。
+ * 全部需登录（Bearer token）。功能：添加好友 / 站内聊天。
  */
 @RestController
 @RequestMapping("/api/friends")
@@ -38,15 +35,6 @@ public class FriendController {
 
     @Autowired
     private UserService userService;
-
-    @Autowired
-    private QuestAcceptMapper acceptMapper;
-
-    @Autowired
-    private RealmSignupMapper signupMapper;
-
-    @Autowired
-    private ShopService shopService;
 
     /* ===== 好友 ===== */
 
@@ -195,130 +183,6 @@ public class FriendController {
         return Result.ok(friendService.unreadCounts(me));
     }
 
-    /* ===== 好友对战 ===== */
-
-    /** 我的对战列表 */
-    @GetMapping("/battle/list")
-    public Result<List<Map<String, Object>>> battleList(
-            @RequestHeader(value = "Authorization", required = false) String auth) {
-        String me = currentUsername(auth);
-        if (me == null) {
-            return Result.fail(401, "请先登录");
-        }
-        return Result.ok(friendService.myBattles(me));
-    }
-
-    /** 发起对战 body: {"friend": "...", "game": "CHESS|GOMOKU", "stake": 100} */
-    @PostMapping("/battle")
-    public Result<Map<String, Object>> createBattle(@RequestBody Map<String, Object> body,
-                                                    @RequestHeader(value = "Authorization", required = false) String auth) {
-        String me = currentUsername(auth);
-        if (me == null) {
-            return Result.fail(401, "请先登录");
-        }
-        if (body == null || body.get("friend") == null || body.get("game") == null) {
-            return Result.fail("缺少对战参数（好友 / 项目）");
-        }
-        int stake;
-        try {
-            stake = Integer.parseInt(String.valueOf(body.get("stake")));
-        } catch (Exception e) {
-            return Result.fail("积分注必须为正整数");
-        }
-        try {
-            return Result.ok(friendService.createBattle(
-                    String.valueOf(body.get("friend")),
-                    String.valueOf(body.get("game")),
-                    stake, me, currentPoints(me)));
-        } catch (IllegalArgumentException e) {
-            return Result.fail(e.getMessage());
-        }
-    }
-
-    /** 应战 */
-    @PostMapping("/battle/{id}/accept")
-    public Result<Void> acceptBattle(@PathVariable Long id,
-                                     @RequestHeader(value = "Authorization", required = false) String auth) {
-        String me = currentUsername(auth);
-        if (me == null) {
-            return Result.fail(401, "请先登录");
-        }
-        try {
-            friendService.acceptBattle(id, me, currentPoints(me));
-            return Result.ok();
-        } catch (IllegalArgumentException e) {
-            return Result.fail(e.getMessage());
-        }
-    }
-
-    /** 拒应对战 / 发起人取消 */
-    @PostMapping("/battle/{id}/decline")
-    public Result<Void> declineBattle(@PathVariable Long id,
-                                      @RequestHeader(value = "Authorization", required = false) String auth) {
-        String me = currentUsername(auth);
-        if (me == null) {
-            return Result.fail(401, "请先登录");
-        }
-        try {
-            friendService.declineBattle(id, me);
-            return Result.ok();
-        } catch (IllegalArgumentException e) {
-            return Result.fail(e.getMessage());
-        }
-    }
-
-    /** 对战详情（含招法、轮次、我方角色） */
-    @GetMapping("/battle/{id}")
-    public Result<Map<String, Object>> battleDetail(@PathVariable Long id,
-                                                    @RequestHeader(value = "Authorization", required = false) String auth) {
-        String me = currentUsername(auth);
-        if (me == null) {
-            return Result.fail(401, "请先登录");
-        }
-        try {
-            return Result.ok(friendService.battleDetail(id, me));
-        } catch (IllegalArgumentException e) {
-            return Result.fail(e.getMessage());
-        }
-    }
-
-    /** 提交招法 body: {"move": "r,c"} */
-    @PostMapping("/battle/{id}/move")
-    public Result<Void> battleMove(@PathVariable Long id,
-                                   @RequestBody Map<String, String> body,
-                                   @RequestHeader(value = "Authorization", required = false) String auth) {
-        String me = currentUsername(auth);
-        if (me == null) {
-            return Result.fail(401, "请先登录");
-        }
-        try {
-            friendService.battleMove(id, body == null ? null : body.get("move"), me);
-            return Result.ok();
-        } catch (IllegalArgumentException e) {
-            return Result.fail(e.getMessage());
-        }
-    }
-
-    /** 上报结果 body: {"result": "WIN|LOSE"}；结算后按注金计入积分 */
-    @PostMapping("/battle/{id}/finish")
-    public Result<Map<String, Object>> battleFinish(@PathVariable Long id,
-                                                    @RequestBody Map<String, String> body,
-                                                    @RequestHeader(value = "Authorization", required = false) String auth) {
-        String me = currentUsername(auth);
-        if (me == null) {
-            return Result.fail(401, "请先登录");
-        }
-        String result = body == null ? null : body.get("result");
-        if (!"WIN".equals(result) && !"LOSE".equals(result)) {
-            return Result.fail("结果只能为 WIN 或 LOSE");
-        }
-        try {
-            return Result.ok(friendService.battleFinish(id, "WIN".equals(result), me));
-        } catch (IllegalArgumentException e) {
-            return Result.fail(e.getMessage());
-        }
-    }
-
     /* ===== 私有辅助 ===== */
 
     /** 由 Bearer token 解析当前账号 */
@@ -333,14 +197,6 @@ public class FriendController {
         }
         User user = userService.getById(uid);
         return user == null ? null : user.getUsername();
-    }
-
-    /** 可用积分 = 任务/秘境累计发放 + 对战胜负净得 - 商店兑换消耗（与任务页 /points 同口径） */
-    private int currentPoints(String me) {
-        int earned = acceptMapper.sumPoints(me) + signupMapper.sumPoints(me);
-        int spent = shopService.spentPoints(me);
-        int battleDelta = friendService.battleDelta(me);
-        return Math.max(0, earned + battleDelta - spent);
     }
 
     private String parseToken(String auth) {

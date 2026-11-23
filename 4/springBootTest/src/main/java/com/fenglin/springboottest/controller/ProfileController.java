@@ -65,6 +65,17 @@ public class ProfileController {
         return Result.ok(profileService.myRealms(username));
     }
 
+    /** 我的背包：商店兑换的物品（按商品聚合，含卡面/件数/消耗/最近兑换时间） */
+    @GetMapping("/backpack")
+    public Result<List<Map<String, Object>>> myBackpack(
+            @RequestHeader(value = "Authorization", required = false) String auth) {
+        String username = currentUsername(auth);
+        if (username == null) {
+            return Result.fail(401, "请先登录后再查看背包");
+        }
+        return Result.ok(profileService.myBackpack(username));
+    }
+
     /* ===== 私有辅助 ===== */
 
     /** 由 Bearer token 解析当前账号；未登录 / 失效返回 null（TokenStore 不接受 null，必须先判空） */

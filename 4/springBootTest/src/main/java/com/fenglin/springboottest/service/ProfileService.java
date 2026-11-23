@@ -20,4 +20,7 @@ public interface ProfileService extends IService<User> {
 
     /** 我报名的秘境明细（含报名时间与开启时间） */
     List<Map<String, Object>> myRealms(String username);
+
+    /** 我的背包：商店兑换的物品（按商品聚合件数/消耗/最近兑换时间） */
+    List<Map<String, Object>> myBackpack(String username);
 }

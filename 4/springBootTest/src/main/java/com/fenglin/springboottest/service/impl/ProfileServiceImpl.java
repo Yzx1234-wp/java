@@ -55,6 +55,12 @@ public class ProfileServiceImpl extends ServiceImpl<UserMapper, User> implements
     @Autowired
     private ShopService shopService;
 
+    @Autowired
+    private com.fenglin.springboottest.mapper.ShopOrderMapper orderMapper;
+
+    @Autowired
+    private com.fenglin.springboottest.mapper.ShopItemMapper shopItemMapper;
+
     @Override
     public ProfileVO summary(String username) {
         User user = getOne(Wrappers.<User>lambdaQuery().eq(User::getUsername, username));
@@ -172,6 +178,53 @@ public class ProfileServiceImpl extends ServiceImpl<UserMapper, User> implements
     }
 
     /* ===== 私有辅助 ===== */
+
+    @Override
+    public List<Map<String, Object>> myBackpack(String username) {
+        List<com.fenglin.springboottest.entity.ShopOrder> orders = orderMapper.selectList(
+                Wrappers.<com.fenglin.springboottest.entity.ShopOrder>lambdaQuery()
+                        .eq(com.fenglin.springboottest.entity.ShopOrder::getUsername, username)
+                        .orderByDesc(com.fenglin.springboottest.entity.ShopOrder::getId));
+        if (orders.isEmpty()) {
+            return List.of();
+        }
+        // 按商品聚合：件数 / 最新兑换时间 / 合计消耗（orders 已按 id 降序，首见即最新）
+        Map<Long, com.fenglin.springboottest.entity.ShopOrder> latest = new LinkedHashMap<>();
+        Map<Long, Integer> counts = new LinkedHashMap<>();
+        Map<Long, Integer> spent = new LinkedHashMap<>();
+        for (com.fenglin.springboottest.entity.ShopOrder o : orders) {
+            Long itemId = o.getItemId();
+            latest.putIfAbsent(itemId, o);
+            counts.merge(itemId, 1, Integer::sum);
+            spent.merge(itemId, o.getPrice() == null ? 0 : o.getPrice(), Integer::sum);
+        }
+        // 补充商品卡面信息（商品可能已被后台删除，查不到就只留订单留档字段；
+        // 拍卖成交记录 itemId 可能为空，跳过卡面查询走留档兜底）
+        List<Long> itemIds = new ArrayList<>(latest.keySet().stream()
+                .filter(java.util.Objects::nonNull).toList());
+        Map<Long, com.fenglin.springboottest.entity.ShopItem> items = new HashMap<>();
+        if (!itemIds.isEmpty()) {
+            shopItemMapper.selectBatchIds(itemIds)
+                    .forEach(i -> items.put(i.getId(), i));
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map.Entry<Long, com.fenglin.springboottest.entity.ShopOrder> e : latest.entrySet()) {
+            com.fenglin.springboottest.entity.ShopOrder o = e.getValue();
+            com.fenglin.springboottest.entity.ShopItem s = items.get(e.getKey());
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("itemId", e.getKey());
+            m.put("name", s != null && s.getName() != null ? s.getName() : o.getItemName());
+            m.put("category", s != null && s.getCategory() != null ? s.getCategory() : o.getCategory());
+            m.put("glyph", s == null ? null : s.getGlyph());
+            m.put("grade", s == null ? null : s.getGrade());
+            m.put("desc", s == null ? null : s.getDescription());
+            m.put("count", counts.get(e.getKey()));
+            m.put("spent", spent.get(e.getKey()));
+            m.put("latestAt", o.getCreatedAt());
+            out.add(m);
+        }
+        return out;
+    }
 
     /**
      * 当前境界与修为进度。

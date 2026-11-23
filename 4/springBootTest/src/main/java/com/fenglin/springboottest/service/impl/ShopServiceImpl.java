@@ -6,7 +6,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fenglin.springboottest.controller.dto.OptionVO;
 import com.fenglin.springboottest.entity.ShopItem;
 import com.fenglin.springboottest.entity.ShopOrder;
-import com.fenglin.springboottest.mapper.FriendBattleMapper;
+import com.fenglin.springboottest.mapper.AuctionBidMapper;
 import com.fenglin.springboottest.mapper.QuestAcceptMapper;
 import com.fenglin.springboottest.mapper.RealmSignupMapper;
 import com.fenglin.springboottest.mapper.ShopItemMapper;
@@ -41,7 +41,7 @@ public class ShopServiceImpl extends ServiceImpl<ShopItemMapper, ShopItem> imple
     private RealmSignupMapper signupMapper;
 
     @Autowired
-    private FriendBattleMapper battleMapper;
+    private AuctionBidMapper auctionBidMapper;
 
     @Override
     public List<ShopItem> search(String keyword, String category, String sortBy, String username) {
@@ -114,6 +114,7 @@ public class ShopServiceImpl extends ServiceImpl<ShopItemMapper, ShopItem> imple
         int realmPoints = signupMapper.sumPoints(username);
         int earned = questPoints + realmPoints;
         int spent = orderMapper.sumSpent(username);
+        int frozen = auctionBidMapper.sumFrozen(username);
 
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("username", username);
@@ -121,7 +122,9 @@ public class ShopServiceImpl extends ServiceImpl<ShopItemMapper, ShopItem> imple
         m.put("realmPoints", realmPoints);
         m.put("earned", earned);
         m.put("spent", spent);
-        m.put("available", Math.max(0, earned - spent));
+        m.put("frozen", frozen);
+        m.put("bidding", auctionBidMapper.countActive(username));
+        m.put("available", Math.max(0, earned - spent - frozen));
         m.put("orderCount", orderMapper.countByUser(username));
         return m;
     }
@@ -136,7 +139,7 @@ public class ShopServiceImpl extends ServiceImpl<ShopItemMapper, ShopItem> imple
         int price = nvl(item.getPrice());
         int earned = acceptMapper.sumPoints(username) + signupMapper.sumPoints(username);
         int spent = orderMapper.sumSpent(username);
-        int available = earned - spent;
+        int available = earned - spent - auctionBidMapper.sumFrozen(username);
         if (available < price) {
             throw new IllegalArgumentException("积分不足，「" + item.getName() + "」需 " + price
                     + " 积分，你还差 " + (price - available) + " 积分");
@@ -193,11 +196,10 @@ public class ShopServiceImpl extends ServiceImpl<ShopItemMapper, ShopItem> imple
 
     /* ===== 私有辅助 ===== */
 
-    /** 可用积分 = 累计发放 + 好友对战净得 - 兑换消耗 */
+    /** 可用积分 = 累计发放 - 兑换消耗 - 竞拍冻结 */
     private int availablePoints(String username) {
-        int earned = acceptMapper.sumPoints(username) + signupMapper.sumPoints(username)
-                + battleMapper.netDelta(username);
-        return Math.max(0, earned - orderMapper.sumSpent(username));
+        int earned = acceptMapper.sumPoints(username) + signupMapper.sumPoints(username);
+        return Math.max(0, earned - orderMapper.sumSpent(username) - auctionBidMapper.sumFrozen(username));
     }
 
     /** 账号各商品已兑换件数 */

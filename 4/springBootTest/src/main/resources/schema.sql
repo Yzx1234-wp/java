@@ -337,11 +337,12 @@ CREATE TABLE IF NOT EXISTS shop_item (
   KEY idx_shop_price (price)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='大荒宝库商品表';
 
--- 11.2) 兑换记录（同时是积分消耗账本：可用积分 = 累计获得 - 本表 price 之和）
+-- 11.2) 兑换记录（同时是积分消耗账本：可用积分 = 累计获得 - 本表 price 之和 - 竞拍冻结）
+--       item_id 可空：拍卖行成交的拍品可能不关联宝库商品（走名称留档，2026-11-23 放开）
 CREATE TABLE IF NOT EXISTS shop_order (
   id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
   username    VARCHAR(32) NOT NULL                COMMENT '兑换账号',
-  item_id     BIGINT      NOT NULL                COMMENT '商品 id',
+  item_id     BIGINT      DEFAULT NULL            COMMENT '商品 id（拍卖成交未关联商品时为空）',
   item_name   VARCHAR(64) NOT NULL                COMMENT '商品名称（留档，商品改名不影响记录）',
   category    VARCHAR(16) NOT NULL                COMMENT '商品分类（留档）',
   price       INT         NOT NULL DEFAULT 0      COMMENT '实际扣除的积分',
@@ -352,10 +353,8 @@ CREATE TABLE IF NOT EXISTS shop_order (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='宝库兑换记录（积分消耗账本）';
 
 -- ============================================================
--- 13) 好友 / 聊天 / 好友对战（2026-11-20 新增）
---     好友申请通过后双向写 friend；聊天为站内私信（轮询拉取）；
---     对战注金口径：可用积分 = 任务/秘境累计 + 对战胜负净得 - 兑换消耗，
---     friend_battle.finished 胜负直接按 stake 计入净得。
+-- 13) 好友 / 聊天（2026-11-20 新增；2026-11-23 移除好友对战 friend_battle 表）
+--     好友申请通过后双向写 friend；聊天为站内私信（轮询拉取）。
 -- ============================================================
 
 -- 13.1) 好友关系（双向各一行，便于按 owner 直接查列表）
@@ -392,19 +391,51 @@ CREATE TABLE IF NOT EXISTS chat_message (
   KEY idx_chat_unread (receiver, is_read)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='好友聊天私信表';
 
--- 13.4) 好友对战（象棋/五子棋，自定义积分注；招法存 moves JSON 数组，客户端轮询同步）
-CREATE TABLE IF NOT EXISTS friend_battle (
-  id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-  challenger  VARCHAR(32)  NOT NULL                COMMENT '发起人账号（执黑/执红，先行）',
-  opponent    VARCHAR(32)  NOT NULL                COMMENT '应战人账号',
-  game        VARCHAR(16)  NOT NULL                COMMENT '对局项目：CHESS 象棋 / GOMOKU 五子棋',
-  stake       INT          NOT NULL DEFAULT 0      COMMENT '自定义积分注（胜方净得 stake，负方扣除 stake）',
-  status      VARCHAR(16)  NOT NULL DEFAULT 'REQUESTED' COMMENT '状态：REQUESTED 待应战 / READY 对战中 / FINISHED 已结算 / CANCELLED 已取消',
-  winner      VARCHAR(32)  DEFAULT NULL            COMMENT '胜方账号（结算后回填）',
-  moves       LONGTEXT     DEFAULT NULL            COMMENT '招法 JSON 数组（如 ["7,7","7,8"]）',
-  created_at  DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '发起时间',
-  finished_at DATETIME     DEFAULT NULL            COMMENT '结算时间',
+
+-- ============================================================
+-- 14) 万宝拍卖行（2026-11-23 新增）
+--     拍品倒计时竞拍；出价冻结积分（auction_bid ACTIVE 之和），
+--     被反超自动解冻（置 OUTBID），截拍懒结算：
+--     最高价者得 → 冻结转 shop_order 实扣（进「我的背包」），无人出价流拍。
+--     可用积分 = 任务/秘境累计发放 - 商店兑换消耗 - 竞拍冻结。
+-- ============================================================
+
+-- 14.1) 拍品（专场）
+CREATE TABLE IF NOT EXISTS auction_lot (
+  id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+  item_id      BIGINT       DEFAULT NULL            COMMENT '关联宝库商品 id（可空，成交后进背包聚合用）',
+  item_name    VARCHAR(50)  NOT NULL                COMMENT '拍品名称',
+  category     VARCHAR(16)  NOT NULL                COMMENT '分类：丹药 / 法宝 / 武器 / 高级功法',
+  grade        VARCHAR(16)  NOT NULL                COMMENT '品阶：绝世/绝顶/一流/上乘/中乘',
+  glyph        VARCHAR(8)   DEFAULT '✦'             COMMENT '卡面图标',
+  description  VARCHAR(300) DEFAULT NULL            COMMENT '拍品简介',
+  start_price  INT          NOT NULL DEFAULT 100    COMMENT '起拍价（积分）',
+  step_price   INT          NOT NULL DEFAULT 10     COMMENT '加价幅度（积分）',
+  current_price INT         DEFAULT NULL            COMMENT '当前最高出价（无人出价为 NULL）',
+  top_user     VARCHAR(32)  DEFAULT NULL            COMMENT '当前最高出价人账号',
+  bid_count    INT          NOT NULL DEFAULT 0      COMMENT '出价人次',
+  status       VARCHAR(16)  NOT NULL DEFAULT 'ACTIVE' COMMENT '状态：ACTIVE 竞拍中 / SETTLED 已成交 / FAILED 流拍',
+  start_at     DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '开拍时间',
+  end_at       DATETIME     NOT NULL                COMMENT '截拍时间',
+  winner       VARCHAR(32)  DEFAULT NULL            COMMENT '得主账号（成交后回填）',
+  settle_price INT          DEFAULT NULL            COMMENT '成交价',
+  settled_at   DATETIME     DEFAULT NULL            COMMENT '结算时间',
+  created_at   DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '上新时间',
   PRIMARY KEY (id),
-  KEY idx_battle_challenger (challenger, created_at),
-  KEY idx_battle_opponent (opponent, created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='好友对战表（积分注账本）';
+  KEY idx_lot_status (status, end_at),
+  KEY idx_lot_winner (winner)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='万宝拍卖行拍品表';
+
+-- 14.2) 出价记录（同时是积分冻结账本）
+CREATE TABLE IF NOT EXISTS auction_bid (
+  id         BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+  lot_id     BIGINT      NOT NULL                COMMENT '拍品 id',
+  lot_name   VARCHAR(50) DEFAULT NULL            COMMENT '拍品名称（留档）',
+  username   VARCHAR(32) NOT NULL                COMMENT '出价人账号',
+  price      INT         NOT NULL                COMMENT '出价积分',
+  status     VARCHAR(16) NOT NULL DEFAULT 'ACTIVE' COMMENT '状态：ACTIVE 冻结中 / OUTBID 被反超已解冻 / WON 已成交实扣',
+  created_at DATETIME    DEFAULT CURRENT_TIMESTAMP COMMENT '出价时间',
+  PRIMARY KEY (id),
+  KEY idx_bid_user (username, status),
+  KEY idx_bid_lot (lot_id, status, price)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='万宝拍卖行出价表（积分冻结账本）';

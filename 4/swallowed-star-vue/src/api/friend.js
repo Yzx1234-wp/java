@@ -71,33 +71,3 @@ export function sendChatApi(username, content) {
 export function chatUnreadApi() {
   return request('GET', '/chat/unread')
 }
-
-/* ===== 好友对战 ===== */
-
-export function battleListApi() {
-  return request('GET', '/battle/list')
-}
-
-export function createBattleApi(friend, game, stake) {
-  return request('POST', '/battle', { friend, game, stake })
-}
-
-export function acceptBattleApi(id) {
-  return request('POST', `/battle/${id}/accept`)
-}
-
-export function declineBattleApi(id) {
-  return request('POST', `/battle/${id}/decline`)
-}
-
-export function battleDetailApi(id) {
-  return request('GET', `/battle/${id}`)
-}
-
-export function battleMoveApi(id, move) {
-  return request('POST', `/battle/${id}/move`, { move })
-}
-
-export function battleFinishApi(id, result) {
-  return request('POST', `/battle/${id}/finish`, { result })
-}

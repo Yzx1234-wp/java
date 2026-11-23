@@ -15,8 +15,8 @@
       <button class="nav-item" @click="goCharacters">人物介绍</button>
       <button class="nav-item" @click="goRealms">秘境首页</button>
       <button class="nav-item" @click="goQuests">任务接取</button>
-      <button class="nav-item" @click="goGames">游戏乐园</button>
       <button class="nav-item" @click="goShop">商店兑换</button>
+      <button class="nav-item" @click="goAuction">拍卖行</button>
       <button class="nav-item" @click="goCultivation">修炼境界</button>
       <button class="nav-item" @click="goFriends">好友</button>
       <button class="nav-item active">我的主页</button>
@@ -192,6 +192,21 @@
               暂无修炼动态，接取任务或报名秘境后这里会留下足迹
             </div>
           </div>
+
+          <!-- 我的背包 -->
+          <div v-if="activeTab === 'bag'" class="list-zone">
+            <div v-for="i in backpack" :key="'b' + i.itemId" class="line-item" @click="goShop">
+              <span class="glyph" :style="glyphStyle(i.grade)">{{ i.glyph || '🎁' }}</span>
+              <div class="line-main">
+                <b>{{ i.name }}<span v-if="i.count > 1" class="bag-cnt">×{{ i.count }}</span></b>
+                <span class="line-sub">{{ i.category }}<template v-if="i.grade"> · {{ i.grade }}</template> · 最近兑换于 {{ fmtTime(i.latestAt) }}</span>
+              </div>
+              <span class="bag-spent">共花 {{ i.spent }} 积分</span>
+            </div>
+            <div v-if="!backpack.length && !loading" class="mini-empty">
+              背包空空如也，<a @click.prevent="goShop">去宝库兑换 →</a>
+            </div>
+          </div>
         </section>
       </div>
     </div>
@@ -210,7 +225,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getSession, fetchMe, logout } from '../composables/useAuth.js'
-import { summaryApi, myQuestsApi, myRealmsApi } from '../api/profile.js'
+import { summaryApi, myQuestsApi, myRealmsApi, myBackpackApi } from '../api/profile.js'
 
 const router = useRouter()
 
@@ -228,6 +243,7 @@ const summary = ref({})
 const badges = ref([])
 const quests = ref([])
 const realms = ref([])
+const backpack = ref([])
 const activeTab = ref('quests')
 
 /* 修炼动态（任务接取 + 秘境报名合并时间线，由后端 summary 一并返回） */
@@ -236,7 +252,8 @@ const activities = computed(() => summary.value.activities || [])
 const tabs = computed(() => [
   { key: 'quests', label: '我的任务', count: quests.value.length },
   { key: 'realms', label: '我的秘境', count: realms.value.length },
-  { key: 'acts', label: '修炼动态', count: activities.value.length }
+  { key: 'acts', label: '修炼动态', count: activities.value.length },
+  { key: 'bag', label: '我的背包', count: backpack.value.length }
 ])
 
 /* ===== 境界相关（口径来自「修炼境界」修为体系，与积分无关） ===== */
@@ -271,9 +288,10 @@ async function loadSummary() {
 }
 
 async function loadLists() {
-  const [qs, rs] = await Promise.all([myQuestsApi(), myRealmsApi()])
+  const [qs, rs, bp] = await Promise.all([myQuestsApi(), myRealmsApi(), myBackpackApi()])
   quests.value = qs.data || []
   realms.value = rs.data || []
+  backpack.value = bp.data || []
 }
 
 function reload() {
@@ -340,8 +358,8 @@ const goHome = () => router.push('/home')
 const goCharacters = () => router.push('/characters')
 const goRealms = () => router.push('/realms')
 const goQuests = () => router.push('/quests')
-const goGames = () => router.push('/games')
 const goShop = () => router.push('/shop')
+const goAuction = () => router.push('/auction')
 const goCultivation = () => router.push('/cultivation')
 const goFriends = () => router.push('/friends')
 const goLogout = () => { logout(); router.push('/login') }
@@ -558,6 +576,15 @@ const goLogout = () => { logout(); router.push('/login') }
 }
 .mini-empty{padding:34px 10px;text-align:center;font-size:13px;color:var(--muted);letter-spacing:1px}
 .mini-empty a{color:var(--gold);cursor:pointer;text-decoration:underline dotted}
+
+/* ===== 我的背包 ===== */
+.bag-cnt{
+  margin-left:6px;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;
+  color:#1a1305;background:linear-gradient(135deg,var(--gold),var(--gold-2));
+}
+.bag-spent{
+  font-size:11.5px;color:var(--gold);white-space:nowrap;flex:none;letter-spacing:.5px;
+}
 
 /* ===== 错误 / 空状态 ===== */
 .empty-box{

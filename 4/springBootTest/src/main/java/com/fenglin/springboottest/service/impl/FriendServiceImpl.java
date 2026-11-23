@@ -1,17 +1,13 @@
 package com.fenglin.springboottest.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fenglin.springboottest.entity.ChatMessage;
 import com.fenglin.springboottest.entity.Friend;
-import com.fenglin.springboottest.entity.FriendBattle;
 import com.fenglin.springboottest.entity.FriendRequest;
 import com.fenglin.springboottest.entity.User;
 import com.fenglin.springboottest.mapper.ChatMessageMapper;
-import com.fenglin.springboottest.mapper.FriendBattleMapper;
 import com.fenglin.springboottest.mapper.FriendMapper;
 import com.fenglin.springboottest.mapper.FriendRequestMapper;
-import com.fenglin.springboottest.mapper.ShopOrderMapper;
 import com.fenglin.springboottest.mapper.UserMapper;
 import com.fenglin.springboottest.service.FriendService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,12 +15,10 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 /**
  * 「大荒交友录」实现。
@@ -43,21 +37,7 @@ public class FriendServiceImpl implements FriendService {
     private ChatMessageMapper chatMapper;
 
     @Autowired
-    private FriendBattleMapper battleMapper;
-
-    @Autowired
     private UserMapper userMapper;
-
-    @Autowired
-    private ShopOrderMapper shopOrderMapper;
-
-    @Autowired
-    private com.fenglin.springboottest.mapper.QuestAcceptMapper acceptMapper;
-
-    @Autowired
-    private com.fenglin.springboottest.mapper.RealmSignupMapper signupMapper;
-
-    private final ObjectMapper json = new ObjectMapper();
 
     /* ===== 好友 ===== */
 
@@ -214,8 +194,11 @@ public class FriendServiceImpl implements FriendService {
             throw new IllegalArgumentException("只能查看与好友的聊天");
         }
         List<ChatMessage> list = chatMapper.selectList(Wrappers.<ChatMessage>lambdaQuery()
-                .and(k -> k.and(x -> x.eq(ChatMessage::getSender, me).eq(ChatMessage::getReceiver, friend))
-                        .or().and(x -> x.eq(ChatMessage::getSender, friend).eq(ChatMessage::getReceiver, me)))
+                // ⚠ 嵌套 and() 里再用 and().or().and() 会被 MP 吞掉 or()（实测生成 AND AND），
+                //    这里平铺写法：k = S1 AND R1 OR S2 AND R2（AND 优先级高于 OR，语义正确）
+                .and(k -> k.eq(ChatMessage::getSender, me).eq(ChatMessage::getReceiver, friend)
+                        .or()
+                        .eq(ChatMessage::getSender, friend).eq(ChatMessage::getReceiver, me))
                 .gt(afterId != null && afterId > 0, ChatMessage::getId, afterId)
                 .orderByAsc(ChatMessage::getId)
                 .last("LIMIT 200"));
@@ -252,143 +235,6 @@ public class FriendServiceImpl implements FriendService {
         return out;
     }
 
-    /* ===== 好友对战 ===== */
-
-    @Override
-    public Map<String, Object> createBattle(String friend, String game, int stake, String me, int myPoints) {
-        if (!isFriend(friend, me)) {
-            throw new IllegalArgumentException("只能向好友发起对战");
-        }
-        if (!game.equals(FriendBattle.GAME_CHESS) && !game.equals(FriendBattle.GAME_GOMOKU)) {
-            throw new IllegalArgumentException("对局项目仅支持 CHESS（象棋）或 GOMOKU（五子棋）");
-        }
-        if (stake <= 0) {
-            throw new IllegalArgumentException("积分注必须大于 0");
-        }
-        if (stake > myPoints) {
-            throw new IllegalArgumentException("你的可用积分不足（当前 " + myPoints + "）");
-        }
-        FriendBattle b = new FriendBattle();
-        b.setChallenger(me);
-        b.setOpponent(friend);
-        b.setGame(game);
-        b.setStake(stake);
-        b.setStatus(FriendBattle.STATUS_REQUESTED);
-        b.setMoves("[]");
-        battleMapper.insert(b);
-        return battleVO(b, me);
-    }
-
-    @Override
-    public List<Map<String, Object>> myBattles(String me) {
-        List<FriendBattle> list = new ArrayList<>();
-        list.addAll(battleMapper.selectList(Wrappers.<FriendBattle>lambdaQuery()
-                .eq(FriendBattle::getChallenger, me)
-                .orderByDesc(FriendBattle::getId)
-                .last("LIMIT 50")));
-        list.addAll(battleMapper.selectList(Wrappers.<FriendBattle>lambdaQuery()
-                .eq(FriendBattle::getOpponent, me)
-                .orderByDesc(FriendBattle::getId)
-                .last("LIMIT 50")));
-        list.sort(Comparator.comparing(FriendBattle::getId).reversed());
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (FriendBattle b : list) {
-            out.add(battleVO(b, me));
-        }
-        return out;
-    }
-
-    @Override
-    public void acceptBattle(Long battleId, String me, int myPoints) {
-        FriendBattle b = mustBeOpponent(battleId, me);
-        if (!b.getStatus().equals(FriendBattle.STATUS_REQUESTED)) {
-            throw new IllegalArgumentException("该对战已处理过（当前状态 " + b.getStatus() + "）");
-        }
-        if (b.getStake() > myPoints) {
-            throw new IllegalArgumentException("你的可用积分不足（注金 " + b.getStake() + "，当前 " + myPoints + "）");
-        }
-        b.setStatus(FriendBattle.STATUS_READY);
-        battleMapper.updateById(b);
-    }
-
-    @Override
-    public void declineBattle(Long battleId, String me) {
-        FriendBattle b = battleMapper.selectById(battleId);
-        if (b == null || (!b.getChallenger().equals(me) && !b.getOpponent().equals(me))) {
-            throw new IllegalArgumentException("对战不存在或不属于你");
-        }
-        if (b.getStatus().equals(FriendBattle.STATUS_READY)) {
-            throw new IllegalArgumentException("对战已开始，不能取消，请走完或认输");
-        }
-        if (b.getStatus().equals(FriendBattle.STATUS_FINISHED)) {
-            throw new IllegalArgumentException("对战已结算");
-        }
-        b.setStatus(FriendBattle.STATUS_CANCELLED);
-        battleMapper.updateById(b);
-    }
-
-    @Override
-    public Map<String, Object> battleDetail(Long battleId, String me) {
-        FriendBattle b = battleMapper.selectById(battleId);
-        if (b == null || (!b.getChallenger().equals(me) && !b.getOpponent().equals(me))) {
-            throw new IllegalArgumentException("对战不存在或不属于你");
-        }
-        Map<String, Object> vo = battleVO(b, me);
-        vo.put("moves", parseMoves(b.getMoves()));
-        vo.put("myTurn", myTurn(b, me));
-        vo.put("myRole", b.getChallenger().equals(me) ? "challenger" : "opponent");
-        return vo;
-    }
-
-    @Override
-    public void battleMove(Long battleId, String move, String me) {
-        if (move == null || move.isBlank() || move.length() > 32) {
-            throw new IllegalArgumentException("招法格式错误");
-        }
-        FriendBattle b = battleMapper.selectById(battleId);
-        if (b == null || (!b.getChallenger().equals(me) && !b.getOpponent().equals(me))) {
-            throw new IllegalArgumentException("对战不存在或不属于你");
-        }
-        if (!b.getStatus().equals(FriendBattle.STATUS_READY)) {
-            throw new IllegalArgumentException("对战不在进行中");
-        }
-        if (!myTurn(b, me)) {
-            throw new IllegalArgumentException("还没轮到你走棋");
-        }
-        List<String> moves = parseMoves(b.getMoves());
-        moves.add(move.trim());
-        try {
-            b.setMoves(json.writeValueAsString(moves));
-        } catch (Exception e) {
-            throw new IllegalArgumentException("招法序列化失败");
-        }
-        battleMapper.updateById(b);
-    }
-
-    @Override
-    public Map<String, Object> battleFinish(Long battleId, boolean iWin, String me) {
-        FriendBattle b = battleMapper.selectById(battleId);
-        if (b == null || (!b.getChallenger().equals(me) && !b.getOpponent().equals(me))) {
-            throw new IllegalArgumentException("对战不存在或不属于你");
-        }
-        if (!b.getStatus().equals(FriendBattle.STATUS_READY)) {
-            throw new IllegalArgumentException("对战不在进行中，无法上报结果");
-        }
-        String other = b.getChallenger().equals(me) ? b.getOpponent() : b.getChallenger();
-        b.setWinner(iWin ? me : other);
-        b.setStatus(FriendBattle.STATUS_FINISHED);
-        b.setFinishedAt(LocalDateTime.now());
-        battleMapper.updateById(b);
-        Map<String, Object> vo = battleVO(b, me);
-        vo.put("myDelta", me.equals(b.getWinner()) ? b.getStake() : -b.getStake());
-        return vo;
-    }
-
-    @Override
-    public int battleDelta(String username) {
-        return username == null || username.isBlank() ? 0 : battleMapper.netDelta(username);
-    }
-
     /* ===== 私有辅助 ===== */
 
     private boolean isFriend(String other, String me) {
@@ -409,8 +255,10 @@ public class FriendServiceImpl implements FriendService {
 
     private FriendRequest findRequest(String other, String me) {
         List<FriendRequest> list = requestMapper.selectList(Wrappers.<FriendRequest>lambdaQuery()
-                .and(k -> k.and(x -> x.eq(FriendRequest::getFromUser, me).eq(FriendRequest::getToUser, other))
-                        .or().and(x -> x.eq(FriendRequest::getFromUser, other).eq(FriendRequest::getToUser, me)))
+                // ⚠ 同 chatHistory：嵌套 and().or().and() 会吞掉 or()，平铺写法
+                .and(k -> k.eq(FriendRequest::getFromUser, me).eq(FriendRequest::getToUser, other)
+                        .or()
+                        .eq(FriendRequest::getFromUser, other).eq(FriendRequest::getToUser, me))
                 .orderByDesc(FriendRequest::getId)
                 .last("LIMIT 1"));
         return list.isEmpty() ? null : list.get(0);
@@ -432,59 +280,8 @@ public class FriendServiceImpl implements FriendService {
         return m;
     }
 
-    private Map<String, Object> battleVO(FriendBattle b, String me) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", b.getId());
-        m.put("challenger", b.getChallenger());
-        m.put("opponent", b.getOpponent());
-        m.put("game", b.getGame());
-        m.put("stake", b.getStake());
-        m.put("status", b.getStatus());
-        m.put("winner", b.getWinner());
-        m.put("createdAt", b.getCreatedAt() == null ? null : b.getCreatedAt().toString());
-        m.put("finishedAt", b.getFinishedAt() == null ? null : b.getFinishedAt().toString());
-        boolean mine = b.getChallenger().equals(me);
-        m.put("myRole", mine ? "challenger" : "opponent");
-        m.put("mySide", b.getChallenger().equals(me));
-        m.put("counterpart", mine ? b.getOpponent() : b.getChallenger());
-        m.put("counterpartNickname", nicknameOf(mine ? b.getOpponent() : b.getChallenger()));
-        m.put("iWon", Objects.equals(b.getWinner(), me));
-        return m;
-    }
-
     private String nicknameOf(String username) {
         User u = userMapper.selectOne(Wrappers.<User>lambdaQuery().eq(User::getUsername, username));
         return u == null || u.getNickname() == null || u.getNickname().isBlank() ? username : u.getNickname();
-    }
-
-    /** 轮次：moves 偶数条 → 挑战者（先手）行棋；奇数条 → 应战者 */
-    private boolean myTurn(FriendBattle b, String me) {
-        int count = parseMoves(b.getMoves()).size();
-        boolean challengerTurn = count % 2 == 0;
-        return challengerTurn ? b.getChallenger().equals(me) : b.getOpponent().equals(me);
-    }
-
-    private FriendBattle mustBeOpponent(Long battleId, String me) {
-        FriendBattle b = battleMapper.selectById(battleId);
-        if (b == null || !b.getOpponent().equals(me)) {
-            throw new IllegalArgumentException("对战不存在或你不是应战方");
-        }
-        return b;
-    }
-
-    private List<String> parseMoves(String jsonMoves) {
-        if (jsonMoves == null || jsonMoves.isBlank()) {
-            return new ArrayList<>();
-        }
-        try {
-            List<?> raw = json.readValue(jsonMoves, List.class);
-            List<String> out = new ArrayList<>();
-            for (Object o : raw) {
-                out.add(String.valueOf(o));
-            }
-            return out;
-        } catch (Exception e) {
-            return new ArrayList<>();
-        }
     }
 }

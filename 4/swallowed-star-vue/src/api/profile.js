@@ -43,3 +43,8 @@ export function myQuestsApi() {
 export function myRealmsApi() {
   return get('/profile/realms')
 }
+
+/** 我的背包：商店兑换的物品（按商品聚合） */
+export function myBackpackApi() {
+  return get('/profile/backpack')
+}
