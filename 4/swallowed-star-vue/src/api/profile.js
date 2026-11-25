@@ -29,6 +29,14 @@ function get(path) {
   return request(path, { method: 'GET', headers: authHeaders() })
 }
 
+function post(path, body) {
+  return request(path, {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(body || {})
+  })
+}
+
 /** 主页总览（账号 + 积分 + 境界进度 + 成就徽章 + 修炼动态） */
 export function summaryApi() {
   return get('/profile/summary')
@@ -47,4 +55,14 @@ export function myRealmsApi() {
 /** 我的背包：商店兑换的物品（按商品聚合） */
 export function myBackpackApi() {
   return get('/profile/backpack')
+}
+
+/** 我的战力详情：总战力 = 境界基础战力 + 装备武器战力 + 丹药限时增益 */
+export function powerApi() {
+  return get('/profile/power')
+}
+
+/** 使用背包物品：武器=装备/卸下（切换），丹药=消耗一枚生效 */
+export function useItemApi(itemId) {
+  return post('/profile/backpack/use', { itemId })
 }

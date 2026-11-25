@@ -243,6 +243,7 @@ const navs = [
   { key: 'auction', label: '拍卖行' },
   { key: 'cultivation', label: '修炼境界' },
   { key: 'friends', label: '好友' },
+  { key: 'battle', label: '大荒斗法' },
   { key: 'profile', label: '我的主页' }
 ]
 const activeNav = ref('home')
@@ -274,6 +275,10 @@ function onNav(item) {
   }
   if (item.key === 'friends') {
     router.push('/friends')
+    return
+  }
+  if (item.key === 'battle') {
+    router.push('/battle')
     return
   }
   if (item.key === 'profile') {

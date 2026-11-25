@@ -10,6 +10,7 @@ import Auction from '../views/Auction.vue'
 import Cultivation from '../views/Cultivation.vue'
 import Friends from '../views/Friends.vue'
 import Chat from '../views/Chat.vue'
+import Battle from '../views/Battle.vue'
 import Profile from '../views/Profile.vue'
 import AdminLogin from '../views/admin/AdminLogin.vue'
 import AdminLayout from '../views/admin/AdminLayout.vue'
@@ -44,6 +45,8 @@ const routes = [
   { path: '/friends', name: 'friends', component: Friends },
   // 论道台 · 与好友私信聊天
   { path: '/friends/chat', name: 'chat', component: Chat },
+  // 大荒斗法 · 回合制对战（功法技能 / 武器杀技 / 丹药助战）
+  { path: '/battle', name: 'battle', component: Battle },
   // 我的主页 · 修士名帖（积分/任务/秘境/成就/动态）
   { path: '/profile', name: 'profile', component: Profile },
   // 后台管理：登录页 + 六模块控制台
@@ -74,7 +77,7 @@ const router = createRouter({
 })
 
 // 未登录（无 token）访问前台页面跳回登录；后台页面需要独立的 admin token
-const NEED_TOKEN = ['/home', '/characters', '/realms', '/quests', '/shop', '/auction', '/cultivation', '/friends', '/friends/chat', '/profile']
+const NEED_TOKEN = ['/home', '/characters', '/realms', '/quests', '/shop', '/auction', '/cultivation', '/friends', '/friends/chat', '/battle', '/profile']
 router.beforeEach((to) => {
   if (NEED_TOKEN.includes(to.path) && !localStorage.getItem('ss_token')) {
     return '/login'

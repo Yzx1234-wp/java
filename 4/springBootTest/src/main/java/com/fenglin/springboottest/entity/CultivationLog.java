@@ -23,6 +23,10 @@ public class CultivationLog {
     public static final String TYPE_BREAKTHROUGH = "BREAKTHROUGH";
     /** 渡劫失败 */
     public static final String TYPE_FAIL = "FAIL";
+    /** 丹药助力（服用丹药即时入账修为） */
+    public static final String TYPE_PILL = "PILL";
+    /** 斗法得胜（战胜对手奖励修为） */
+    public static final String TYPE_BATTLE = "BATTLE";
 
     @TableId(type = IdType.AUTO)
     private Long id;

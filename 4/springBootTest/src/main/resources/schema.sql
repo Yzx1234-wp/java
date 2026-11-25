@@ -439,3 +439,57 @@ CREATE TABLE IF NOT EXISTS auction_bid (
   KEY idx_bid_user (username, status),
   KEY idx_bid_lot (lot_id, status, price)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='万宝拍卖行出价表（积分冻结账本）';
+
+-- ============================================================
+-- 15) 战力体系与物品使用（2026-11-25 新增）
+--     总战力 = 境界基础战力（(境界序号+1)*100）+ 装备武器战力 + 丹药限时增益；
+--     武器按品阶给战力（绝世600/绝顶360/一流180/上乘90/中乘40），使用即装备、再点卸下，不消耗；
+--     丹药每种效果不同，服一枚消耗一枚（消耗账本 = item_use_log）。
+-- ============================================================
+
+-- 15.1) 武器装备位（每账号一件，使用武器即装备 / 卸下）
+CREATE TABLE IF NOT EXISTS user_equip (
+  id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+  username    VARCHAR(32) NOT NULL                COMMENT '账号',
+  item_id     BIGINT      NOT NULL                COMMENT '装备中的武器商品 id',
+  item_name   VARCHAR(64) NOT NULL                COMMENT '武器名（留档）',
+  equipped_at DATETIME    DEFAULT CURRENT_TIMESTAMP COMMENT '装备时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_user_equip (username)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='武器装备位（每账号一件）';
+
+-- 15.2) 物品使用留痕（兼丹药消耗账本：某丹药剩余 = 兑换件数 - 本表使用件数）
+CREATE TABLE IF NOT EXISTS item_use_log (
+  id           BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+  username     VARCHAR(32) NOT NULL                COMMENT '账号',
+  item_id      BIGINT      DEFAULT NULL            COMMENT '商品 id',
+  item_name    VARCHAR(64) NOT NULL                COMMENT '物品名（留档）',
+  effect_type  VARCHAR(16) NOT NULL                COMMENT '效果类型：POWER 战力增益 / EXP 修为入账',
+  effect_value INT         NOT NULL DEFAULT 0      COMMENT '效果数值（战力值或修为值）',
+  used_at      DATETIME    DEFAULT CURRENT_TIMESTAMP COMMENT '使用时间',
+  expires_at   DATETIME    DEFAULT NULL            COMMENT '失效时间（null=即时生效型）',
+  PRIMARY KEY (id),
+  KEY idx_use_user (username, item_id),
+  KEY idx_use_expire (username, effect_type, expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='物品使用留痕（丹药消耗账本）';
+
+-- ============================================================
+-- 16) 大荒斗法（2026-11-25 新增）
+--     回合制 PvE：玩家攻击=账号总战力、血量=1000+战力×2；已参悟功法变技能（品阶定倍率），
+--     装备武器给专属武器技；丹药战斗中真实消耗（战力丹增益 / 修为丹回血）；
+--     暴击 15%×1.8、敌方闪避 8%、连击追击、敌方残血狂暴；得胜奖励修为入账问道台。
+-- ============================================================
+CREATE TABLE IF NOT EXISTS battle_log (
+  id             BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+  username       VARCHAR(32) NOT NULL                COMMENT '账号',
+  opponent_name  VARCHAR(32) NOT NULL                COMMENT '对手名称（留档）',
+  opponent_tier  VARCHAR(16) NOT NULL                COMMENT '对手档位（留档）',
+  result         VARCHAR(8)  NOT NULL                COMMENT '结果：WIN / LOSE / FLEE',
+  rounds         INT         NOT NULL DEFAULT 0      COMMENT '经历回合数',
+  player_hp_left INT         NOT NULL DEFAULT 0      COMMENT '结束时玩家剩余血量',
+  exp_gain       INT         NOT NULL DEFAULT 0      COMMENT '得胜修为奖励',
+  power_snapshot INT         NOT NULL DEFAULT 0      COMMENT '开战时总战力快照',
+  created_at     DATETIME    DEFAULT CURRENT_TIMESTAMP COMMENT '战斗时间',
+  PRIMARY KEY (id),
+  KEY idx_battle_user (username, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='大荒斗法战绩留痕';

@@ -74,4 +74,22 @@ public class ShopItem {
     /** 当前账号积分是否够兑换（非数据库字段） */
     @TableField(exist = false)
     private Boolean affordable;
+
+    /* ===== 物品效果（由 ItemEffects 按 分类+品阶+名称 规则解析，非数据库字段） ===== */
+
+    /** 效果类型：POWER 战力 / EXP 修为；无效果为 null */
+    @TableField(exist = false)
+    private String effectType;
+
+    /** 效果数值（战力值或修为值） */
+    @TableField(exist = false)
+    private Integer effectValue;
+
+    /** 持续分钟：0=装备型（武器）；-1=即时生效型；&gt;0=限时增益（分钟） */
+    @TableField(exist = false)
+    private Integer effectMinutes;
+
+    /** 效果展示文案，如「装备后战力 +600」 */
+    @TableField(exist = false)
+    private String effectLabel;
 }

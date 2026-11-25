@@ -79,8 +79,21 @@ public class ShopServiceImpl extends ServiceImpl<ShopItemMapper, ShopItem> imple
             it.setSoldOut(stock > 0 && sold >= stock);
             it.setOwned(owned.getOrDefault(it.getId(), 0));
             it.setAffordable(available >= nvl(it.getPrice()));
+            fillEffect(it);
         }
         return items;
+    }
+
+    /** 按统一规则解析物品效果（武器战力 / 丹药效果），无效果的保持 null */
+    private void fillEffect(ShopItem it) {
+        com.fenglin.springboottest.common.ItemEffects.Effect e =
+                com.fenglin.springboottest.common.ItemEffects.of(it);
+        if (e != null) {
+            it.setEffectType(e.type());
+            it.setEffectValue(e.value());
+            it.setEffectMinutes(e.minutes());
+            it.setEffectLabel(e.label());
+        }
     }
 
     @Override

@@ -5,6 +5,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 「我的主页」聚合 VO：账号信息 + 总积分 + 境界进度 + 成就徽章 + 修炼动态。
@@ -54,6 +55,12 @@ public class ProfileVO {
 
     /** 修炼动态（任务接取 + 秘境报名合并时间线） */
     private List<Activity> activities;
+
+    /** 总战力 = 境界基础战力 + 装备武器战力 + 丹药增益（冗余顶层，便于名帖直显） */
+    private Integer combatPower;
+
+    /** 战力详情（total / base / weaponPower / buffPower / weapon / buffs） */
+    private Map<String, Object> power;
 
     @Data
     public static class Tier {

@@ -23,4 +23,16 @@ public interface ProfileService extends IService<User> {
 
     /** 我的背包：商店兑换的物品（按商品聚合件数/消耗/最近兑换时间） */
     List<Map<String, Object>> myBackpack(String username);
+
+    /**
+     * 我的战力详情：总战力 = 境界基础战力 + 装备武器战力 + 丹药限时增益。
+     * 返回 total / base / weaponPower / buffPower / weapon / buffs。
+     */
+    Map<String, Object> power(String username);
+
+    /**
+     * 使用背包物品：武器=装备/卸下（切换），丹药=消耗一枚并生效（战力增益或修为入账）。
+     * 返回使用结果 + 最新战力详情。
+     */
+    Map<String, Object> useItem(String username, Long itemId);
 }

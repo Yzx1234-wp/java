@@ -2,12 +2,15 @@ package com.fenglin.springboottest.controller;
 
 import com.fenglin.springboottest.common.Result;
 import com.fenglin.springboottest.controller.dto.ProfileVO;
+import com.fenglin.springboottest.controller.dto.ShopRedeemRequest;
 import com.fenglin.springboottest.entity.User;
 import com.fenglin.springboottest.service.ProfileService;
 import com.fenglin.springboottest.service.TokenStore;
 import com.fenglin.springboottest.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -74,6 +77,36 @@ public class ProfileController {
             return Result.fail(401, "请先登录后再查看背包");
         }
         return Result.ok(profileService.myBackpack(username));
+    }
+
+    /** 我的战力详情：总战力 = 境界基础战力 + 装备武器战力 + 丹药限时增益 */
+    @GetMapping("/power")
+    public Result<Map<String, Object>> power(
+            @RequestHeader(value = "Authorization", required = false) String auth) {
+        String username = currentUsername(auth);
+        if (username == null) {
+            return Result.fail(401, "请先登录后再查看战力");
+        }
+        return Result.ok(profileService.power(username));
+    }
+
+    /** 使用背包物品：武器=装备/卸下，丹药=消耗一枚生效（请求体 {"itemId": 1}） */
+    @PostMapping("/backpack/use")
+    public Result<Map<String, Object>> useItem(
+            @RequestHeader(value = "Authorization", required = false) String auth,
+            @RequestBody ShopRedeemRequest req) {
+        String username = currentUsername(auth);
+        if (username == null) {
+            return Result.fail(401, "请先登录后再使用物品");
+        }
+        if (req == null || req.getItemId() == null) {
+            return Result.fail(400, "缺少物品 id");
+        }
+        try {
+            return Result.ok(profileService.useItem(username, req.getItemId()));
+        } catch (IllegalArgumentException e) {
+            return Result.fail(400, e.getMessage());
+        }
     }
 
     /* ===== 私有辅助 ===== */

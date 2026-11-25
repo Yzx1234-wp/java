@@ -19,6 +19,7 @@
       <button class="nav-item active">拍卖行</button>
       <button class="nav-item" @click="goCultivation">修炼境界</button>
       <button class="nav-item" @click="goFriends">好友</button>
+      <button class="nav-item" @click="goBattle">大荒斗法</button>
       <button class="nav-item" @click="goProfile">我的主页</button>
     </div>
 
@@ -529,6 +530,7 @@ const goQuests = () => router.push('/quests')
 const goShop = () => router.push('/shop')
 const goCultivation = () => router.push('/cultivation')
 const goFriends = () => router.push('/friends')
+const goBattle = () => router.push('/battle')
 const goProfile = () => router.push('/profile')
 const goLogout = async () => { await logout(); router.push('/login') }
 

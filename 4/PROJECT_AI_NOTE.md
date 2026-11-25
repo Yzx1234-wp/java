@@ -514,3 +514,88 @@
   B → FAILED 流拍；admin 钱包 frozen 归零、available 全程 3610 不变，mine 记录 WON。测试数据已清理。
 - 坑：curl 查询串里的中文必须 URL 编码（--data-urlencode），裸中文会导致请求直接失败。
 - 全站 15 个关键接口回归 HTTP 200；对战接口业务码仍 404（已删）。
+
+## 25. 战力体系 + 物品效果与使用（2026-11-25 新增）
+
+### 玩法设计
+- **总战力 = 境界基础战力 + 装备武器战力 + 丹药限时增益**：
+  基础战力 = (境界序号+1)×100（搬血 100 … 仙帝 1800，与「修炼境界」修为体系联动）；
+- **武器**（装备型，不消耗）：按品阶给战力 绝世600 / 绝顶360 / 一流180 / 上乘90 / 中乘40；
+  使用=装备（每账号一件，换装自动卸旧），再点同武器=卸下；
+- **丹药**（消耗型，服一枚少一枚）：六枚种子各不同——
+  淬体丹 战力+60/30min、万灵血丹 +120/60min、九转还魂丹 +260/120min、涅槃丹 +500/180min（限时增益可叠加）；
+  神曦丹 修为+150、悟道丹 修为+300（即时入账 user_cultivation，写 cultivation_log type=PILL）；
+- 法宝 / 高级功法暂无使用效果（接口友好报错）；后台新加的未知丹药按品阶兜底（战力+品阶收益/30min）。
+
+### 后端
+- `common/ItemEffects`：效果规则唯一事实源（武器按品阶、丹药按名称，Effect(type,value,minutes,label)）；
+- 实体 `UserEquip`（user_equip 装备位，username 唯一）+ `ItemUseLog`（item_use_log，丹药消耗账本，
+  剩余=shop_order 件数−已使用件数；POWER 型带 expires_at）；
+- schema.sql 第 15 节两张新表（CREATE IF NOT EXISTS，启动幂等，老库免迁移）；
+- ShopItem 非表字段 effectType/effectValue/effectMinutes/effectLabel，ShopServiceImpl.search 时经 ItemEffects 填充；
+- ProfileService(+Impl)：`power(username)`（total/base/weaponPower/buffPower/weapon/buffs）+
+  `useItem(username,itemId)`（武器装备切换 / 丹药消耗生效，@Transactional）；ProfileVO 新增 combatPower + power；
+- ProfileController：GET `/api/profile/power`、POST `/api/profile/backpack/use`（body {"itemId":N}）；
+  summary 内嵌 power 详情（名帖/统计条直显）。
+
+### 前端
+- Profile.vue：名帖 chips + 统计条新增「⚔ 总战力」卡（悬浮显示构成）；背包页签每行显示效果文案 +
+  丹药剩余枚数 + 「装备/卸下/服用」按钮（使用后本地同步战力，丹药刷新背包、武器本地切换）；
+- Shop.vue：商品卡与兑换弹层新增效果徽章（战力橙 / 修为翠）；api/profile.js 新增 powerApi/useItemApi。
+
+### 已实测（2026-11-25）
+- mvn package 重启 8081（旧进程占 jar 需先杀）；curl 全链路：
+  shop/list 六武器六丹药 effectLabel 全部正确 → 兑换星辰剑 480 → 装备 +600（700→1300）→
+  服九转还魂丹 +260（buff 119min）→ 再服一枚叠加 520（total 1820）→ 卸下 -600 →
+  神曦丹 修为+150 入账（overview exp+150，logs 出现 PILL「丹药助力」）→
+  背包 remaining 3→1→0 正确 → 法宝使用 400「暂无可生效的效果」→ 未登录 401；
+- eslint 0 error（修掉 powerApi 未使用 warning）、vite build 通过；后端已打包并在 8081 运行。
+- UI 冒烟（无头 Chrome+CDP，脚本 swallowed-star-vue/uitest-power.mjs，测试前走 API 复位状态）：
+  22 项全 PASS——登录 → 名帖/统计条战力徽章与构成明细 → 背包使用按钮/剩余枚数/效果文案 →
+  服用丹药 toast+战力实时+260+余 1→0+按钮禁用 → 装备星辰剑 +600+「装备中」标记 →
+  商店 12 枚效果徽章+弹层「物品效果」行 → 1440px 无横向溢出；
+- 坑：uitest 脚本里 Node 层正则别写 \\s（会匹配字面量反斜杠），evalJs 模板串里才需要双反斜杠；
+- admin 现状：星辰剑装备中、九转还魂丹/神曦丹已服完（演示态，重兑即可再测）。
+
+## 26. 大荒斗法 · 对战页（2026-11-25 新增）
+
+导航增至十项：… 好友 / **大荒斗法** / 我的主页（斗法在「我的主页」之前）。
+
+### 玩法设计
+- **回合制 PvE**，玩家属性全部来自真实账号：攻击=总战力（境界+武器+丹药实时联动）、
+  血量=1000+总战力×2；技能=普通攻击（保底无冷却）+ 装备武器专属杀技（1.8×/冷却3）+
+  **已参悟功法化技能**（品阶定倍率：绝世2.4/绝顶2.0/一流1.6/上乘1.3/中乘1.0，冷却2-4回合，最多取六部）；
+- **丹药战斗中可用且真实消耗**（复用背包 item_use_log 账本）：战力丹→攻击即时提升；修为丹→药力护体回血(数值×2)，均不耗回合；
+- 增强机制：暴击15%×1.8、敌方闪避8%、连击20%追击×0.6、敌方残血(<30%)狂暴+30%攻、我方闪避8%；
+- 对手 4 档（common/BattleArena 纯代码配置）：妖狼王(上古3000/320/奖80) → 噬金蜈蚣(真仙6500/560/150)
+  → 妖皇分身(仙王11000/880/260) → 不死天皇残影(仙帝18000/1300/450)；
+- 得胜奖励修为（CultivationLog type=BATTLE「斗法得胜」入账问道台），战斗留痕 battle_log(WIN/LOSE/FLEE)，连胜计数；
+- 高战力号对低档对手会秒杀——属数值预期，低档是给新号试刀的。
+
+### 后端（全部 /api/battle/*，需登录）
+- `service/BattleService(+Impl)`：**内存会话制**（ConcurrentHashMap，每账号一场，10 分钟不活动自动废弃），
+  会话含双方血量/回合/冷却 map/日志/狂暴标记；skill() 返回 events[] 事件流（actor/type/damage/text）供前端逐条播动画；
+- `common/BattleArena`（对手配置）、`entity/BattleLog`+Mapper（statsByUser 统计）、
+  schema.sql 第 16 节 battle_log（CREATE IF NOT EXISTS，老库免迁移）；
+- 接口：GET `/lobby`（对手图鉴+我的面板+战绩）、POST `/start|/skill|/pill|/flee`、GET `/state`（断线重连）、`/logs`；
+- ⚠ 坑：技能 map 里 cd 是 Integer，取值强转 Double 会 CCE（首测踩过，已修）。
+
+### 前端
+- `views/Battle.vue`（新页）：大厅（我的战力面板+4 档对手卡+战绩列表）与竞技场两阶段；
+  竞技场：双方血条卡对峙+VS、技能按钮（品阶配色/冷却遮罩）、丹药行、战况实录、结算弹层（得胜/落败/撤退）；
+- **攻击动画**：扑击位移（我左冲/敌右冲）、功法=飞行法球+命中爆闪、武器/普攻=金色斩击线、
+  命中=抖动+红闪、治疗=翠光、伤害/治疗/闪避/狂暴飘字，事件流逐条播放（busy 锁防连点）；
+- `api/battle.js`；路由 /battle（NEED_TOKEN）；**10 个前台页导航在「我的主页」前插入「大荒斗法」**
+  （常规页/active 态页/Home 数组式三种写法分别处理，吸取第 24 节教训）。
+
+### 已实测（2026-11-25）
+- mvn package 重启 8081；后端接口级 14 项 PASS（battle_test.py）：开战/重复开战守卫/功法技/武器技冷却推进与拦截/
+  丹药真实消耗攻击实时+60/WIN 修为入账(overview totalExp 增长)/逃跑/战绩统计/401/参数错误；
+- 无头 Chrome UI 冒烟（uitest-battle.mjs）**22 项全 PASS**：导航(含 active 页抽查)/大厅 4 对手/开战进竞技场/
+  8 技能渲染/普攻敌血下降/回合推进/结算弹层「斗法得胜·修为+80」/再战回大厅/1440px 无溢出
+  （首跑 1 条 FAIL 为敌方 8% 闪避随机事件，重跑全绿）；
+- eslint 0 error、vite build 通过；⚠ 再踩 Node 层正则双反斜杠坑（第 25 节已记，写脚本时先想起来）。
+- 边界补测（battle_test_edge.py）：新号（搬血 base100/攻100/血1200）仅普攻 1 技正确，
+  6 回合被狼王咬死走 LOSE 路径；神曦丹战斗回血 +300（EXP 型 ×2）正确；
+  导航增至 10 项后 12 档宽度（1920→600）scrollWidth 全部无溢出（≤760 隐藏菜单兜底）；
+  临时账号 uitest02 已通过 /api/admin/users/{id} 删除，库内无测试残留。

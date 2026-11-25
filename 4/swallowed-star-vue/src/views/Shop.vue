@@ -19,6 +19,7 @@
       <button class="nav-item" @click="goAuction">拍卖行</button>
       <button class="nav-item" @click="goCultivation">修炼境界</button>
       <button class="nav-item" @click="goFriends">好友</button>
+      <button class="nav-item" @click="goBattle">大荒斗法</button>
       <button class="nav-item" @click="goProfile">我的主页</button>
     </div>
 
@@ -142,6 +143,10 @@
 
         <p class="desc">{{ item.desc }}</p>
 
+        <div v-if="item.effectLabel" class="effect-line" :style="effectStyle(item)">
+          <span class="e-ico">{{ item.effectType === 'POWER' ? '⚔' : '✦' }}</span>{{ item.effectLabel }}
+        </div>
+
         <div class="shop-meta">
           <span v-if="item.stock > 0" :class="{ warn: item.remain <= 1 }">限量 · 余 <b>{{ item.remain }}</b> 件</span>
           <span v-else>不限量</span>
@@ -215,6 +220,10 @@
           </div>
 
           <div class="detail-rows">
+            <div v-if="confirmItem.effectLabel" class="row">
+              <span>物品效果</span>
+              <b class="e-val" :style="effectStyle(confirmItem)">{{ confirmItem.effectLabel }}</b>
+            </div>
             <div class="row"><span>所需积分</span><b>{{ confirmItem.price }} 积分</b></div>
             <div class="row"><span>我的可用积分</span><b>{{ wallet.available }} 积分</b></div>
             <div class="row"><span>兑换后余额</span><b>{{ wallet.available - confirmItem.price }} 积分</b></div>
@@ -284,6 +293,12 @@ const GRADE_COLORS = {
   一流: '#9fd8ff',
   上乘: '#8ce8b8',
   中乘: '#b3a684'
+}
+
+/* 物品效果徽章配色：战力=橙、修为=翠 */
+function effectStyle(item) {
+  const c = item.effectType === 'POWER' ? '#ff9d7a' : '#8ce8b8'
+  return { color: c, borderColor: `${c}55`, background: `${c}14` }
 }
 
 /* ===== 排序方式 ===== */
@@ -508,6 +523,7 @@ const goQuests = () => router.push('/quests')
 const goAuction = () => router.push('/auction')
 const goCultivation = () => router.push('/cultivation')
 const goFriends = () => router.push('/friends')
+const goBattle = () => router.push('/battle')
 const goProfile = () => router.push('/profile')
 const goLogout = () => { logout(); router.push('/login') }
 </script>
@@ -696,6 +712,16 @@ const goLogout = () => { logout(); router.push('/login') }
 }
 .shop-meta{display:flex;gap:14px;align-items:center;margin:10px 0 8px;font-size:12px;color:var(--muted);letter-spacing:1px}
 .shop-meta b{color:var(--text);font-weight:600}
+
+/* 物品效果徽章（战力 / 修为） */
+.effect-line{
+  display:inline-flex;align-items:center;gap:6px;
+  margin-top:8px;padding:4px 12px;border-radius:999px;
+  font-size:11.5px;font-weight:700;letter-spacing:.5px;
+  border:1px solid transparent;
+}
+.effect-line .e-ico{font-size:13px}
+.e-val{letter-spacing:.5px}
 .shop-meta .warn{color:var(--gold)}
 .own-tag{color:var(--cyan)}
 

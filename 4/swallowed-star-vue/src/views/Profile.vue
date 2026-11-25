@@ -19,6 +19,7 @@
       <button class="nav-item" @click="goAuction">拍卖行</button>
       <button class="nav-item" @click="goCultivation">修炼境界</button>
       <button class="nav-item" @click="goFriends">好友</button>
+      <button class="nav-item" @click="goBattle">大荒斗法</button>
       <button class="nav-item active">我的主页</button>
     </div>
 
@@ -58,6 +59,7 @@
             <span class="tier-chip" :style="tierChipStyle">{{ tierName }}境</span>
             <span class="stat-chip">✦ {{ summary.totalPoints || 0 }} 可用积分</span>
             <span v-if="summary.spentPoints" class="stat-chip spent">宝库已兑 {{ summary.spentPoints }}</span>
+            <span class="stat-chip power" :title="powerTitle">⚔ {{ combatPower }} 战力</span>
           </div>
         </div>
       </div>
@@ -80,6 +82,10 @@
       <div class="stat-card">
         <b>{{ summary.badgeCount || 0 }}<i class="badge-total">/ {{ badges.length }}</i></b>
         <span>点亮成就</span>
+      </div>
+      <div class="stat-card power" :title="powerTitle">
+        <b>⚔ {{ combatPower }}</b>
+        <span>总战力 · 境界 {{ summary.power?.base || 0 }} + 武器 {{ summary.power?.weaponPower || 0 }} + 丹药 {{ summary.power?.buffPower || 0 }}</span>
       </div>
     </section>
 
@@ -195,16 +201,40 @@
 
           <!-- 我的背包 -->
           <div v-if="activeTab === 'bag'" class="list-zone">
-            <div v-for="i in backpack" :key="'b' + i.itemId" class="line-item" @click="goShop">
+            <div
+              v-for="i in backpack"
+              :key="'b' + i.itemId"
+              class="line-item bag-item"
+              :class="{ equipped: i.equipped }"
+              @click="goShop"
+            >
               <span class="glyph" :style="glyphStyle(i.grade)">{{ i.glyph || '🎁' }}</span>
               <div class="line-main">
-                <b>{{ i.name }}<span v-if="i.count > 1" class="bag-cnt">×{{ i.count }}</span></b>
-                <span class="line-sub">{{ i.category }}<template v-if="i.grade"> · {{ i.grade }}</template> · 最近兑换于 {{ fmtTime(i.latestAt) }}</span>
+                <b>
+                  {{ i.name }}<span v-if="i.count > 1" class="bag-cnt">×{{ i.count }}</span>
+                  <span v-if="i.equipped" class="bag-equip-tag">⚔ 装备中</span>
+                </b>
+                <span class="line-sub">
+                  {{ i.category }}<template v-if="i.grade"> · {{ i.grade }}</template>
+                  <template v-if="i.effectLabel"> · <em class="effect-text">{{ i.effectLabel }}</em></template>
+                  <template v-if="i.category === '丹药'"> · 余 {{ i.remaining }} 枚</template>
+                  <template v-else> · 最近兑换于 {{ fmtTime(i.latestAt) }}</template>
+                </span>
               </div>
               <span class="bag-spent">共花 {{ i.spent }} 积分</span>
+              <button
+                v-if="i.usable"
+                class="bag-use"
+                :disabled="usingId === i.itemId || (i.category === '丹药' && i.remaining <= 0)"
+                :title="i.effectLabel || ''"
+                @click.stop="doUse(i)"
+              >{{ useBtnText(i) }}</button>
             </div>
             <div v-if="!backpack.length && !loading" class="mini-empty">
               背包空空如也，<a @click.prevent="goShop">去宝库兑换 →</a>
+            </div>
+            <div v-else-if="activeTab === 'bag'" class="bag-tip">
+              武器使用即装备（再点一次卸下，不消耗） · 丹药服用后生效并消耗一枚 · 品阶越高战力越高
             </div>
           </div>
         </section>
@@ -225,9 +255,11 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getSession, fetchMe, logout } from '../composables/useAuth.js'
-import { summaryApi, myQuestsApi, myRealmsApi, myBackpackApi } from '../api/profile.js'
+import { useToast } from '../composables/useToast.js'
+import { summaryApi, myQuestsApi, myRealmsApi, myBackpackApi, useItemApi } from '../api/profile.js'
 
 const router = useRouter()
+const { show } = useToast()
 
 /* ===== 用户会话（token 失效自动退回登录页） ===== */
 const session = getSession()
@@ -248,6 +280,54 @@ const activeTab = ref('quests')
 
 /* 修炼动态（任务接取 + 秘境报名合并时间线，由后端 summary 一并返回） */
 const activities = computed(() => summary.value.activities || [])
+
+/* ===== 战力（总战力 = 境界基础 + 装备武器 + 丹药增益，口径由后端计算） ===== */
+const combatPower = computed(() => summary.value.combatPower || 0)
+const powerTitle = computed(() => {
+  const p = summary.value.power
+  if (!p) return '总战力'
+  const w = p.weapon ? `装备「${p.weapon.name}」+${p.weaponPower}` : '未装备武器'
+  const buffs = (p.buffs || []).map((b) => `${b.name}+${b.value}`).join('、')
+  return `境界「${p.realmName}」基础 ${p.base} · ${w}${buffs ? ' · 丹药增益 ' + buffs : ''}`
+})
+const usingId = ref(null)
+
+/** 背包按钮文案：武器=装备/卸下，丹药=服用 */
+function useBtnText(i) {
+  if (i.category === '丹药') {
+    return i.remaining <= 0 ? '已用完' : (usingId.value === i.itemId ? '服用中…' : '服 用')
+  }
+  if (usingId.value === i.itemId) return '处理中…'
+  return i.equipped ? '卸 下' : '装 备'
+}
+
+/** 使用背包物品（武器装备/卸下 · 丹药服用生效），成功后同步战力与背包 */
+async function doUse(item) {
+  if (usingId.value) return
+  usingId.value = item.itemId
+  try {
+    const res = await useItemApi(item.itemId)
+    const d = res.data || {}
+    // 同步最新战力到名帖 / 统计条
+    summary.value.combatPower = d.total
+    summary.value.power = d
+    show(d.message || '使用成功', 'ok')
+    if (item.category === '丹药') {
+      // 丹药消耗一枚，剩余件数以后端账本为准
+      const bp = await myBackpackApi()
+      backpack.value = bp.data || []
+    } else {
+      // 武器装备/卸下只在本地切换，避免整表刷新闪烁
+      backpack.value = backpack.value.map((x) =>
+        x.itemId === item.itemId ? { ...x, equipped: !x.equipped } : x
+      )
+    }
+  } catch (e) {
+    show(e.message || '使用失败，请稍后再试', 'err')
+  } finally {
+    usingId.value = null
+  }
+}
 
 const tabs = computed(() => [
   { key: 'quests', label: '我的任务', count: quests.value.length },
@@ -362,6 +442,7 @@ const goShop = () => router.push('/shop')
 const goAuction = () => router.push('/auction')
 const goCultivation = () => router.push('/cultivation')
 const goFriends = () => router.push('/friends')
+const goBattle = () => router.push('/battle')
 const goLogout = () => { logout(); router.push('/login') }
 </script>
 
@@ -428,6 +509,7 @@ const goLogout = () => { logout(); router.push('/login') }
 }
 .stat-chip{color:var(--cyan);border:1px solid rgba(140,232,184,.4);background:rgba(140,232,184,.08)}
 .stat-chip.spent{color:#ffb49a;border-color:rgba(255,157,122,.4);background:rgba(255,157,122,.08)}
+.stat-chip.power{color:#ffb49a;border-color:rgba(255,157,122,.45);background:rgba(255,157,122,.1);text-shadow:0 0 10px rgba(255,157,122,.35)}
 
 /* ===== 统计条 ===== */
 .stat-zone{
@@ -446,6 +528,8 @@ const goLogout = () => { logout(); router.push('/login') }
 }
 .stat-card.jade b{background:linear-gradient(90deg,#fff,var(--cyan));-webkit-background-clip:text;background-clip:text}
 .stat-card.violet b{background:linear-gradient(90deg,#fff,#c9a7ff);-webkit-background-clip:text;background-clip:text}
+.stat-card.power{border-color:rgba(255,157,122,.4)}
+.stat-card.power b{background:linear-gradient(90deg,#fff,#ff9d7a);-webkit-background-clip:text;background-clip:text}
 .badge-total{font-style:normal;font-size:13px;opacity:.55;margin-left:2px}
 .stat-card span{display:block;margin-top:4px;font-size:12px;color:var(--muted);letter-spacing:2px}
 
@@ -584,6 +668,26 @@ const goLogout = () => { logout(); router.push('/login') }
 }
 .bag-spent{
   font-size:11.5px;color:var(--gold);white-space:nowrap;flex:none;letter-spacing:.5px;
+}
+.bag-item{cursor:default}
+.bag-item.equipped{border-color:rgba(255,157,122,.45);background:rgba(255,157,122,.05)}
+.bag-equip-tag{
+  margin-left:8px;padding:1px 8px;border-radius:999px;font-size:10.5px;font-weight:700;
+  color:#ff9d7a;border:1px solid rgba(255,157,122,.5);background:rgba(255,157,122,.12);
+  vertical-align:1px;letter-spacing:1px;
+}
+.effect-text{font-style:normal;color:#8ce8b8}
+.bag-use{
+  flex:none;padding:7px 16px;border-radius:10px;cursor:pointer;
+  font-family:inherit;font-size:12px;font-weight:700;letter-spacing:2px;
+  color:#1a1305;background:linear-gradient(135deg,var(--gold),var(--gold-2));
+  border:none;transition:.2s;
+}
+.bag-use:hover:not(:disabled){box-shadow:0 0 16px rgba(255,214,130,.5);transform:translateY(-1px)}
+.bag-use:disabled{opacity:.45;cursor:not-allowed}
+.bag-tip{
+  padding-top:10px;border-top:1px dashed rgba(255,214,130,.16);
+  font-size:11px;color:rgba(179,166,132,.8);letter-spacing:.5px;
 }
 
 /* ===== 错误 / 空状态 ===== */
