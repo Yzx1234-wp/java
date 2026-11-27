@@ -130,6 +130,10 @@
       >
         <span class="grade-badge" :style="badgeStyle(item)">{{ item.grade }}级</span>
 
+        <div v-if="coverSrc(item)" class="quest-cover">
+          <img :src="coverSrc(item)" :alt="item.name + '封面'" loading="lazy" @error="$event.target.parentElement.classList.add('cover-failed')">
+        </div>
+
         <div class="quest-top">
           <div class="glyph" :style="glyphStyle(item)">{{ item.glyph }}</div>
           <div class="quest-title">
@@ -182,6 +186,10 @@
       <div v-if="detail" class="detail-mask" @click.self="detail = null">
         <div class="detail-panel" :style="detailBorderStyle(detail)">
           <button class="detail-close" @click="detail = null">✕</button>
+
+          <div v-if="coverSrc(detail)" class="detail-cover">
+            <img :src="coverSrc(detail)" :alt="detail.name + '封面'" @error="$event.target.parentElement.classList.add('cover-failed')">
+          </div>
 
           <div class="detail-head">
             <div class="glyph big" :style="glyphStyle(detail)">{{ detail.glyph }}</div>
@@ -438,6 +446,13 @@ function pointsStyle(item) {
   return { color: c, textShadow: `0 0 12px ${c}66` }
 }
 
+/* 封面图：优先用后端返回的 cover，未返回时按 id 回退到内置封面 */
+function coverSrc(item) {
+  if (!item) return ''
+  if (item.cover) return item.cover
+  return item.id ? `/quest/${item.id}.jpg` : ''
+}
+
 function detailBorderStyle(item) {
   const c = GRADE_COLORS[item.grade] || '#b3a684'
   return { borderColor: `${c}55`, boxShadow: `0 24px 70px rgba(10,6,0,.6), 0 0 40px ${c}22` }
@@ -487,6 +502,24 @@ const goLogout = () => { logout(); router.push('/login') }
 </script>
 
 <style scoped>
+/* ===== 任务封面图 ===== */
+.quest-cover{
+  position:relative;width:calc(100% + 40px);margin:-20px -20px 14px;
+  aspect-ratio:16/9;overflow:hidden;background:rgba(255,255,255,.04);
+}
+.quest-cover img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .4s}
+.quest-card:hover .quest-cover img{transform:scale(1.05)}
+.quest-cover::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(16,13,7,.05) 45%,rgba(16,13,7,.5) 100%);
+}
+.quest-cover.cover-failed,.detail-cover.cover-failed{display:none}
+.detail-cover{
+  width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:14px;
+  margin-bottom:16px;border:1px solid var(--panel-line);background:rgba(255,255,255,.04);
+}
+.detail-cover img{display:block;width:100%;height:100%;object-fit:cover}
+
 /* ===== 主体壳层（与首页 .home-shell 同款滚动布局） ===== */
 .quest-shell{
   position:fixed;inset:0;z-index:2;

@@ -27,6 +27,9 @@ public class Quest {
     /** 卡面图标 */
     private String glyph;
 
+    /** 任务封面图路径 */
+    private String cover;
+
     /** 任务等级：仙帝 / 仙王 / 真仙 / 上古（等级越高积分越多） */
     private String grade;
 

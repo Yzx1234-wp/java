@@ -114,6 +114,10 @@ INSERT INTO `gongfa` VALUES (27, '缩地成寸', '身法', '遁术 · 一步千�
 INSERT INTO `gongfa` VALUES (28, '浴火术', '秘法', '借火涅槃 · 火道秘术', '🕯', '火道秘术', '石昊', 6.0, '中乘', '以火浴身，重伤时借火元重塑肉身；与寻火法、祭火道同修，可令火道根基愈发深厚。', 0, '2026-11-18 08:29:41');
 INSERT INTO `gongfa` VALUES (29, '金蛇腿', '身法', '近身腿法 · 下界流传', '🐍', '下界古法', '石昊', 5.5, '中乘', '蛇形腿法，起落无声、变向诡谲，专攻下三路，常于缠斗中出其不意地断敌腿骨、破敌重心。', 0, '2026-11-18 08:29:41');
 
+-- 功法封面图：图片位于 swallowed-star-vue/public/gongfa/{id}.jpg
+ALTER TABLE `gongfa` ADD COLUMN `cover` varchar(255) NULL DEFAULT NULL COMMENT '封面图路径' AFTER `glyph`;
+UPDATE `gongfa` SET `cover` = CONCAT('/gongfa/', `id`, '.jpg');
+
 -- ----------------------------
 -- Table structure for gongfa_category
 -- ----------------------------
@@ -198,6 +202,8 @@ INSERT INTO `quest` VALUES (7, '采集太阳真火余烬', '☀', '真仙', 300,
 INSERT INTO `quest` VALUES (8, '寻回失窃的宝术残页', '📜', '真仙', 300, '补天阁 · 藏经阁', '补天阁藏经阁一部上乘宝术残页被盗贼窃走，据传已流入大荒黑市。寻回残页者记重分，擒得盗贼者另赏；阁主放言，此事关乎阁中颜面。', 0, '2026-11-18 08:29:41');
 INSERT INTO `quest` VALUES (9, '为大荒村庄驱赶凶兽', '🐗', '上古', 100, '大荒 · 青石镇', '入秋以来铁背凶猪群屡屡下山毁田伤人，青石镇张贴悬赏：驱散兽群记积分，猎得兽首者加倍。任务不难，最适合初入大荒的年轻修士历练。', 1, '2026-11-18 08:29:41');
 INSERT INTO `quest` VALUES (10, '药园除草捉虫', '🌱', '上古', 100, '百草堂', '百草堂灵田新育一批灵药幼苗，最忌杂草与噬灵虫。活计轻省、包一日三餐，日结积分；谨记灵药贵重，伤一株苗扣双倍。', 0, '2026-11-18 08:29:41');
+ALTER TABLE `quest` ADD COLUMN `cover` varchar(255) NULL DEFAULT NULL COMMENT '任务封面图路径' AFTER `glyph`;
+UPDATE `quest` SET `cover` = CONCAT('/quest/', `id`, '.jpg');
 
 -- ----------------------------
 -- Table structure for quest_accept

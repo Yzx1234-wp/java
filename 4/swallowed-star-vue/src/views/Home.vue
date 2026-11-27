@@ -143,8 +143,11 @@
         >
           <span class="cat-badge" :style="badgeStyle(item)">{{ item.cat }}</span>
 
+          <div v-if="coverSrc(item)" class="art-cover">
+            <img :src="coverSrc(item)" :alt="item.name + '封面'" loading="lazy" @error="$event.target.parentElement.classList.add('cover-failed')">
+          </div>
+
           <div class="art-top">
-            <div class="glyph" :style="glyphStyle(item)">{{ item.glyph }}</div>
             <div class="art-title">
               <h4>{{ item.name }}</h4>
               <span class="tier">{{ item.tier }}</span>
@@ -187,8 +190,11 @@
         <div class="detail-panel" :style="detailBorderStyle(detail)">
           <button class="detail-close" @click="detail = null">✕</button>
 
+          <div v-if="coverSrc(detail)" class="detail-cover">
+            <img :src="coverSrc(detail)" :alt="detail.name + '封面'" @error="$event.target.parentElement.classList.add('cover-failed')">
+          </div>
+
           <div class="detail-head">
-            <div class="glyph big" :style="glyphStyle(detail)">{{ detail.glyph }}</div>
             <div>
               <h3>{{ detail.name }}<span class="cat-badge inline" :style="badgeStyle(detail)">{{ detail.cat }}</span></h3>
               <p class="detail-title">{{ detail.tier }}</p>
@@ -425,9 +431,11 @@ function badgeStyle(item) {
   return { color: c, border: `1px solid ${c}44`, background: `${c}14` }
 }
 
-function glyphStyle(item) {
-  const c = CAT_COLORS[item.cat] || '#b3a684'
-  return { color: c, background: `${c}18`, border: `1px solid ${c}33`, boxShadow: `0 0 16px ${c}22` }
+/* 封面图：优先用后端返回的 cover，未返回时按 id 回退到内置封面 */
+function coverSrc(item) {
+  if (!item) return ''
+  if (item.cover) return item.cover
+  return item.id ? `/gongfa/${item.id}.jpg` : ''
 }
 
 /* 筛选 / 排序变化 → 重新向后台检索 */
@@ -474,6 +482,24 @@ const goAdmin = () => router.push(localStorage.getItem('ss_admin_token') ? '/adm
 </script>
 
 <style scoped>
+/* ===== 功法封面图 ===== */
+.art-cover{
+  position:relative;width:calc(100% + 36px);margin:-18px -18px 14px;
+  aspect-ratio:16/9;overflow:hidden;background:rgba(255,255,255,.04);
+}
+.art-cover img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .4s}
+.art-card:hover .art-cover img{transform:scale(1.05)}
+.art-cover::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(16,13,7,.05) 45%,rgba(16,13,7,.5) 100%);
+}
+.art-cover.cover-failed,.detail-cover.cover-failed{display:none}
+.detail-cover{
+  width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:14px;
+  margin-bottom:16px;border:1px solid var(--panel-line);background:rgba(255,255,255,.04);
+}
+.detail-cover img{display:block;width:100%;height:100%;object-fit:cover}
+
 /* ===== 典籍详情弹层（与任务/人物页弹层同风格） ===== */
 .detail-mask{
   position:fixed;inset:0;z-index:30;

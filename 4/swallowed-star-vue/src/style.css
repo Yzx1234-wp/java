@@ -422,10 +422,6 @@ body{
 }
 .art-card:hover::after{opacity:1}
 .art-top{display:flex;align-items:center;gap:12px;margin-bottom:12px}
-.art-card .glyph{
-  width:46px;height:46px;flex:0 0 46px;border-radius:13px;
-  display:grid;place-items:center;font-size:23px;
-}
 .art-title{flex:1;min-width:0;padding-right:56px}
 .art-title h4{font-size:16px;letter-spacing:1.5px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .art-title .tier{display:block;margin-top:4px;font-size:10.5px;letter-spacing:1px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

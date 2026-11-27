@@ -222,6 +222,7 @@
     </section>
 
     <!-- ===== 出价弹层 ===== -->
+    <Teleport to="body">
     <transition name="fade">
       <div v-if="bidLot" class="detail-mask" @click.self="closeBid">
         <div class="detail-panel" :style="detailBorderStyle(bidLot)">
@@ -277,8 +278,10 @@
         </div>
       </div>
     </transition>
+    </Teleport>
 
     <!-- ===== 拍品详情弹层（非竞拍中看历史） ===== -->
+    <Teleport to="body">
     <transition name="fade">
       <div v-if="viewLot" class="detail-mask" @click.self="viewLot = null">
         <div class="detail-panel" :style="detailBorderStyle(viewLot)">
@@ -306,6 +309,7 @@
         </div>
       </div>
     </transition>
+    </Teleport>
   </main>
 </template>
 
@@ -563,8 +567,15 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-/* ===== 外壳 ===== */
-.au-shell{min-height:100vh;padding:96px 26px 40px}
+/* ===== 外壳（body 全局 overflow:hidden，页面需自带滚动容器） ===== */
+.au-shell{
+  position:fixed;inset:0;z-index:2;
+  overflow-y:auto;overflow-x:hidden;
+  padding:96px 26px 40px;
+  scrollbar-width:thin;scrollbar-color:rgba(255,214,130,.25) transparent;
+}
+.au-shell::-webkit-scrollbar{width:6px}
+.au-shell::-webkit-scrollbar-thumb{background:rgba(255,214,130,.25);border-radius:3px}
 .au-hero{position:relative;text-align:center;margin-bottom:22px}
 .hero-deco{
   position:absolute;inset:0;display:flex;align-items:center;justify-content:center;

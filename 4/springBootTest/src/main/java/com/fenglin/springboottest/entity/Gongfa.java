@@ -33,6 +33,9 @@ public class Gongfa {
     /** 卡面图标 */
     private String glyph;
 
+    /** 功法封面图路径（前端 public/gongfa/{id}.jpg） */
+    private String cover;
+
     /** 传承来源（前端字段 from） */
     @TableField("origin")
     @JsonProperty("from")
