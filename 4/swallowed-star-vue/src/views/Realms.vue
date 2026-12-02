@@ -129,8 +129,11 @@
       >
         <span class="grade-badge" :style="badgeStyle(item)">{{ item.grade }}级</span>
 
+        <div v-if="coverSrc(item)" class="realm-cover">
+          <img :src="coverSrc(item)" :alt="item.name + '封面'" loading="lazy" @error="$event.target.parentElement.classList.add('cover-failed')">
+        </div>
+
         <div class="realm-top">
-          <div class="glyph" :style="glyphStyle(item)">{{ item.glyph }}</div>
           <div class="realm-title">
             <h4>{{ item.name }}</h4>
             <span class="loc">📍 {{ item.location }}</span>
@@ -199,8 +202,11 @@
         <div class="detail-panel" :style="detailBorderStyle(detail)">
           <button class="detail-close" @click="detail = null">✕</button>
 
+          <div v-if="coverSrc(detail)" class="detail-cover">
+            <img :src="coverSrc(detail)" :alt="detail.name + '封面'" @error="$event.target.parentElement.classList.add('cover-failed')">
+          </div>
+
           <div class="detail-head">
-            <div class="glyph big" :style="glyphStyle(detail)">{{ detail.glyph }}</div>
             <div>
               <h3>{{ detail.name }}<span class="grade-badge inline" :style="badgeStyle(detail)">{{ detail.grade }}级</span></h3>
               <p class="detail-loc">📍 {{ detail.location }}</p>
@@ -420,11 +426,6 @@ function badgeStyle(item) {
   return { color: c, border: `1px solid ${c}44`, background: `${c}14` }
 }
 
-function glyphStyle(item) {
-  const c = GRADE_COLORS[item.grade] || '#b3a684'
-  return { color: c, background: `${c}18`, border: `1px solid ${c}33`, boxShadow: `0 0 16px ${c}22` }
-}
-
 function openStyle(item) {
   const c = GRADE_COLORS[item.grade] || '#b3a684'
   return { color: c, borderColor: `${c}44`, background: `${c}0d` }
@@ -439,6 +440,13 @@ function barStyle(item) {
 function detailBorderStyle(item) {
   const c = GRADE_COLORS[item.grade] || '#b3a684'
   return { borderColor: `${c}55`, boxShadow: `0 24px 70px rgba(10,6,0,.6), 0 0 40px ${c}22` }
+}
+
+/* 封面图：优先用后端返回的 cover，未返回时按 id 回退到内置封面 */
+function coverSrc(item) {
+  if (!item) return ''
+  if (item.cover) return item.cover
+  return item.id ? `/realm/${item.id}.jpg` : ''
 }
 
 /* 筛选 / 排序变化 → 重新向后台检索 */
@@ -491,6 +499,24 @@ const goLogout = () => { logout(); router.push('/login') }
 </script>
 
 <style scoped>
+/* ===== 秘境封面图 ===== */
+.realm-cover{
+  position:relative;width:calc(100% + 40px);margin:-20px -20px 14px;
+  aspect-ratio:16/9;overflow:hidden;background:rgba(255,255,255,.04);
+}
+.realm-cover img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .4s}
+.realm-card:hover .realm-cover img{transform:scale(1.05)}
+.realm-cover::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(16,13,7,.05) 45%,rgba(16,13,7,.5) 100%);
+}
+.realm-cover.cover-failed,.detail-cover.cover-failed{display:none}
+.detail-cover{
+  width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:14px;
+  margin-bottom:16px;border:1px solid var(--panel-line);background:rgba(255,255,255,.04);
+}
+.detail-cover img{display:block;width:100%;height:100%;object-fit:cover}
+
 /* ===== 主体壳层（与首页 .home-shell 同款滚动布局） ===== */
 .realm-shell{
   position:fixed;inset:0;z-index:2;
@@ -638,12 +664,6 @@ const goLogout = () => { logout(); router.push('/login') }
 .grade-badge.inline{position:static;margin-left:10px;vertical-align:2px}
 
 .realm-top{display:flex;align-items:center;gap:14px;margin-bottom:12px}
-.glyph{
-  width:54px;height:54px;flex:none;border-radius:14px;
-  display:flex;align-items:center;justify-content:center;
-  font-size:26px;user-select:none;
-}
-.glyph.big{width:72px;height:72px;font-size:34px;border-radius:18px}
 .realm-title h4{
   font-size:19px;letter-spacing:3px;font-weight:800;
   background:linear-gradient(90deg,#fff,var(--gold));

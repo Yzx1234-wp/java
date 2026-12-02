@@ -599,3 +599,20 @@
   6 回合被狼王咬死走 LOSE 路径；神曦丹战斗回血 +300（EXP 型 ×2）正确；
   导航增至 10 项后 12 档宽度（1920→600）scrollWidth 全部无溢出（≤760 隐藏菜单兜底）；
   临时账号 uitest02 已通过 /api/admin/users/{id} 删除，库内无测试残留。
+
+## 27. 任务接取/秘境首页：卡面图标删除 + 秘境封面图（2026-12-02）
+- 删除 glyph 卡面图标（仅前台展示，后端字段/数据/后台表单均未动，可随时恢复）：
+  - Quests.vue / Realms.vue：任务卡与秘境卡的 `.glyph` div、详情弹层 `.glyph big`、
+    `glyphStyle()` 函数、`.glyph` CSS 全部移除；两页新增 `coverSrc(item)` 回退逻辑
+    `item.cover || '/quest/${id}.jpg'`（任务）/`item.cover || '/realm/${id}.jpg'`（秘境）。
+- 秘境厚涂概念图封面：AI 生成 8 张（虚神界/神灵之墓/十凶陨落之地/至尊殿堂遗迹/
+  仙古战场/太阳神殿/古矿洞/大荒祖地），Pillow 等比缩放+居中裁切至 1024×683、JPG 82，
+  按 DB id 映射存 `swallowed-star-vue/public/realm/{1..8}.jpg`（与 quest/gongfa 封面同规格，
+  保留右下角 AI 生成水印）。转换脚本 `C:/Users/Administrator/WorkBuddy/2026-12-02-09-30-33/.workbuddy/tmp/realm_covers.py`。
+- 前端 Realms.vue 新增 `.realm-cover`/`.detail-cover`（卡片封面 + 详情弹层封面，16:9，
+  cover-failed 时隐藏，hover 放大），与 Quests.vue 同款。
+- 已实测：eslint 0 error、vite build 通过；无头 Chrome(CDP) 11 项全 PASS——
+  8 卡渲染、glyph=0、8 张封面加载成功且路径 `/realm/{id}.jpg`、详情弹层封面正常、
+  1500px 无横向溢出、JS 异常 0；截图 outputs/秘境首页-封面列表.png、秘境首页-厚涂封面.png。
+- 坑：CDP 自动化登录别模拟 UI 填报（v-model 事件不稳），直接 fetch 登录接口拿 token
+  写 localStorage 的 `ss_token`/`ss_session` 更可靠；脚本 uitest-realm-cover.mjs。

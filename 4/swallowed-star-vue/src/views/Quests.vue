@@ -135,7 +135,6 @@
         </div>
 
         <div class="quest-top">
-          <div class="glyph" :style="glyphStyle(item)">{{ item.glyph }}</div>
           <div class="quest-title">
             <h4>{{ item.name }}</h4>
             <span class="poster">发布 · {{ item.poster }}</span>
@@ -192,7 +191,6 @@
           </div>
 
           <div class="detail-head">
-            <div class="glyph big" :style="glyphStyle(detail)">{{ detail.glyph }}</div>
             <div>
               <h3>{{ detail.name }}<span class="grade-badge inline" :style="badgeStyle(detail)">{{ detail.grade }}级</span></h3>
               <p class="detail-loc">发布 · {{ detail.poster }}</p>
@@ -436,11 +434,6 @@ function badgeStyle(item) {
   return { color: c, border: `1px solid ${c}44`, background: `${c}14` }
 }
 
-function glyphStyle(item) {
-  const c = GRADE_COLORS[item.grade] || '#b3a684'
-  return { color: c, background: `${c}18`, border: `1px solid ${c}33`, boxShadow: `0 0 16px ${c}22` }
-}
-
 function pointsStyle(item) {
   const c = GRADE_COLORS[item.grade] || '#b3a684'
   return { color: c, textShadow: `0 0 12px ${c}66` }
@@ -679,12 +672,6 @@ const goLogout = () => { logout(); router.push('/login') }
 .grade-badge.inline{position:static;margin-left:10px;vertical-align:2px}
 
 .quest-top{display:flex;align-items:center;gap:14px;margin-bottom:12px}
-.glyph{
-  width:54px;height:54px;flex:none;border-radius:14px;
-  display:flex;align-items:center;justify-content:center;
-  font-size:26px;user-select:none;
-}
-.glyph.big{width:72px;height:72px;font-size:34px;border-radius:18px}
 .quest-title{flex:1;min-width:0}
 .quest-title h4{
   font-size:19px;letter-spacing:3px;font-weight:800;
