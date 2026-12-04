@@ -616,3 +616,89 @@
   1500px 无横向溢出、JS 异常 0；截图 outputs/秘境首页-封面列表.png、秘境首页-厚涂封面.png。
 - 坑：CDP 自动化登录别模拟 UI 填报（v-model 事件不稳），直接 fetch 登录接口拿 token
   写 localStorage 的 `ss_token`/`ss_session` 更可靠；脚本 uitest-realm-cover.mjs。
+
+## 28. 商店兑换 · 24 件宝物图（2026-12-04）
+- 为商店 24 件商品（丹药/法宝/武器/高级功法各 6 件）AI 生成国漫3D厚涂风宝物图，
+  风格与人物头像/秘境封面一致（单品居中、深色魔幻背景、电影级光效）；
+- 原图（1024²）存 `C:/WorkBuddyTmp/shop_raw/{1..24}.png`；Pillow 处理脚本
+  `C:/WorkBuddyTmp/shop_process.py`：裁底部水印 9% → 居中裁方 → 640² JPG q82 progressive，
+  按 DB id 存 `swallowed-star-vue/public/shop/{1..24}.jpg`（55-111KB/张）；
+- Shop.vue 新增 `coverSrc(item)`（`item.cover` 优先，回退 `/shop/${id}.jpg`），
+  卡片与兑换弹层加 `.shop-cover`/`.detail-cover`（16:9，`@error` 挂 cover-failed 隐藏），
+  保留 emoji glyph 作卡面小图标，后端字段/DB 均未动；
+- 已实测：eslint 0 error、vite build 通过（88 模块）；无头 Chrome+CDP 脚本
+  `uitest-shop-cover.mjs` 10 项全 PASS——24 卡/24 图全加载、路径 `/shop/{id}.jpg`、
+  详情弹层封面正常、1500px 无横向溢出、JS 异常 0；
+  截图 outputs/商店兑换-宝物图{列表,卡片,详情弹层}.png。
+- 坑：`loading="lazy"` 的图在 CDP 断言时必须先逐屏滚动触发加载，否则视口外图片
+  `naturalWidth=0` 被误判为加载失败（首跑 12/24，滚动后 24/24）。
+
+## 29. 拍卖行 · 6 件拍品图（2026-12-04）
+- 为拍卖行 6 件拍品（九转还魂丹/聚灵阵盘/乾坤袋/妖皇尺/星辰剑/鲲鹏宝术残卷）AI 生成
+  国漫3D厚涂风拍品图，区别于商店图：每件置于黑曜石展台 + 聚光灯 + 拍卖厅鎏金背景；
+- 原图（1024²）`C:/WorkBuddyTmp/auction_raw/{1..6}.png`；处理脚本
+  `C:/WorkBuddyTmp/auction_process.py`（同上裁水印 9%→裁方→640² JPG q82），
+  按 auction_lot.id 存 `swallowed-star-vue/public/auction/{1..6}.jpg`（70-106KB/张）；
+- Auction.vue 新增 `coverSrc(lot)`（`lot.cover` 优先，回退 `/auction/${lot.id}.jpg`），
+  拍品卡 + 出价弹层 + 成交详情弹层三处加 `.au-cover`/`.detail-cover`（16:9），
+  emoji glyph 保留；后端/DB 未动；
+- 已实测：eslint 0 error、vite build 通过（88 模块，`--outDir dist_verify` 绕开沙箱
+  对旧 dist 55 文件的批量删除守卫）；CDP 脚本 `uitest-auction-cover.mjs` 10 项全 PASS——
+  6 卡/6 图全加载、路径 `/auction/{id}.jpg`、出价弹层封面正常、1500px 无横向溢出、JS 异常 0；
+  截图 outputs/拍卖行-拍品图{列表,出价弹层拍品图}.png。
+
+## 30. 商店/拍卖行删除卡面图标 glyph（2026-12-04）
+- 沿用第 27 节做法：仅前台展示移除，后端字段/数据/后台表单均未动，可随时恢复；
+- Shop.vue / Auction.vue：删除卡片 `.glyph` div、详情弹层 `.glyph big`、
+  `glyphStyle()` 函数、`.glyph` CSS；因封面图已就位，图标冗余；
+- 保留记录列表小图标：Shop 兑换记录 `.o-icon`（CAT_ICONS 分类图）、
+  Auction 最近成交 `.w-glyph` / `.o-icon`——这些是列表行图标非卡面，不受影响；
+- 已实测：eslint 0 error、vite build 通过（88 模块）；CDP 脚本
+  `uitest-glyph-removed.mjs` 9 项全 PASS——两页卡/弹层 glyph=0、封面图 24+6 全加载、
+  1500px 无横向溢出；截图 outputs/商店兑换-无卡面图标.png、拍卖行-无卡面图标.png。
+
+## 31. 四页补图 · 斗法对手立绘 + 功法/丹药/秘境图复用（2026-12-04）
+- 补齐审查发现「修炼/斗法/好友/我的主页 4 页 0 图」问题；核心是斗法 4 对手立绘，
+  其余三页全复用现有图（零新生成）：
+  - Battle.vue：AI 生成 4 张国漫3D厚涂风对手立绘（妖狼王 wolf / 噬金蜈蚣 centipede /
+    妖皇分身 yao / 不死天皇残影 emperor），原图 C:/WorkBuddyTmp/battle_raw，
+    处理脚本 battle_process.py（裁水印9%→裁方→720² JPG），存 public/battle/{id}.jpg（118-155KB）；
+    大厅对手卡 `.opp-portrait`（4/3 出血、emoji 回退）+ 竞技场 `.foe-avatar` 圆形头像均加立绘，
+    `oppCover(o)` 回退 `/battle/${o.id}.jpg`（state/lobby 返回 opp.id 为 wolf/centipede/yao/emperor）；
+  - Cultivation.vue：典籍卡 `.glyph`→`.gf-cover`，`gongfaCover(g)` 复用 `/gongfa/${g.id}.jpg`（29 张）；
+  - Profile.vue：背包 `itemCover(itemId)`→`/shop/{id}.jpg`、任务 `questCover`→`/quest/{id}.jpg`、
+    秘境 `realmCover`→`/realm/{id}.jpg`，统一 `.line-cover` 类 + emoji 回退；
+    修炼动态 Activity 无 id 字段，保留 emoji；
+  - Friends.vue：star_user 无 avatar 字段，用 username 确定性 hash 映射 22 张 avatars 作道友头像，
+    `userAvatar(name)` + `selfAvatar`，搜索/申请/好友列表/导航自己四处头像均加图，首字母回退。
+- 已实测：eslint 0 error、vite build 通过（88 模块）；CDP 脚本 `uitest-portraits.mjs`
+  19 项全 PASS——4 对手立绘、竞技场敌头像、29 典籍封面、好友头像、背包/任务/秘境图全加载，
+  路径正确、1500px 无横向溢出；截图 outputs/斗法-对手立绘{大厅,竞技场敌方立绘}.png、
+  修炼境界-典籍封面.png、好友-道友头像.png、我的主页-背包任务秘境图.png。
+- 坑①：`.opp-glyph` 的 filter 创建层叠上下文会盖住无 z-index 的 img → img 加 `z-index:2`、
+  `::after` 遮罩加 `z-index:3`；
+- 坑②：Battle 内存会话 10 分钟不活动才废弃，CDP 连测需先 flee 清残留会话，
+  否则二次进 /battle 直接显示竞技场、opponents=0；
+- 坑③：好友页验证需临时造第二个账号结成好友（库里原只有 admin 1 人），测后删除账号
+  （DELETE /api/admin/users/{id}）+ 清 friend/friend_request 表（字段 owner/friend、from_user/to_user）。
+- 坑④：Battle 内存会话 10 分钟不活动才废弃的补充——CDP 脚本末尾也会开战，务必下次进来先 flee；
+  另外 bash 跑多页面脚本默认 120s 超时会 SIGTERM，需显式加大 timeout。
+
+## 32. 工程规范修复（2026-12-04，审查遗留项）
+- 接第「项目缺漏审查」的遗留项，批量修复（不改任何业务逻辑）：
+  - `vite.config.js`：代理从写死 `192.168.68.71:8081` 改为 `loadEnv` 读 `VITE_API_TARGET`，
+    默认 `http://localhost:8081`；跨机器场景在项目根建 `.env.local` 写 `VITE_API_TARGET=http://ip:8081`。
+    已实测改后 dev server 自动重启、代理登录仍 code=0 拿到 token。
+  - 新增根目录 `.gitignore`：忽略 node_modules/target/dist*/outputs 截图/日志/IDE/
+    `.env.local`/Vite 配置临时文件；生效后 git status 不再显示 dist_verify 等临时目录。
+  - `index.html`：加 `<link rel="icon" href="/favicon.svg">` + theme-color；
+    新建 `public/favicon.svg`（金色符文环 + 「荒」字），实测 200。
+  - 前端 `README.md`：从「吞噬星空」旧版整体重写为当前《完美世界》项目（真实 13 前台页 +
+    9 后台页路由表、代理环境变量说明、public 图片目录清单）。
+  - 后端 `application.properties`：29 个 `?` 乱码注释重写为中文；顺带修复原
+    `logging.pattern.file=logging.pattern.console=...` 的重复前缀 bug（现在是正确的格式串）。
+  - `application-prob.properties` → `application-prod.properties`（拼写错误，全项目无引用）。
+  - eslint 2 条历史 warning 清零：Starfield.vue 删未用的 `rndInt`/`rnd`、Quests.vue `catch(e)`→`catch`。
+- 已实测：eslint 全项目 0 error 0 warning；vite build 通过（88 模块）；
+  代理登录 code=0；favicon 200；乱码 0。
+- 坑：Vite 每次改配置会生成 `vite.config.js.timestamp-*.mjs` 临时文件，已加入 .gitignore 并清理。

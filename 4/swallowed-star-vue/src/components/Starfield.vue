@@ -13,8 +13,6 @@ let removeResize = null
 function init(canvas) {
   const ctx = canvas.getContext('2d')
   let w, h, dpr, stars = [], meteors = []
-  const rnd = (a, b) => a + Math.random() * (b - a)
-  const rndInt = (a, b) => Math.floor(rnd(a, b + 1))
 
   function initStars() {
     const count = Math.round((window.innerWidth * window.innerHeight) / 7000)

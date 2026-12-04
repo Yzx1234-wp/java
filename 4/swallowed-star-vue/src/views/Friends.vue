@@ -27,7 +27,10 @@
     <span class="clock">{{ clock }}</span>
 
     <div class="nav-user">
-      <span class="avatar">{{ avatarChar }}</span>
+      <span class="avatar avatar-img" :title="nickname">
+        <span class="fallback">{{ avatarChar }}</span>
+        <img v-if="selfAvatar" :src="selfAvatar" :alt="nickname" @error="$event.target.style.display='none'">
+      </span>
       <span class="name">{{ nickname }}</span>
       <span class="points-chip" title="查看我的主页" @click="router.push('/profile')">✦ {{ myPoints }}</span>
       <button class="btn-exit" @click="goLogout">
@@ -59,7 +62,10 @@
           </div>
           <div v-if="searchResults.length" class="search-list">
             <div v-for="u in searchResults" :key="u.username" class="search-item">
-              <span class="s-avatar">{{ (u.nickname || u.username)[0] }}</span>
+              <span class="s-avatar s-avatar-img">
+                <span class="fallback">{{ (u.nickname || u.username)[0] }}</span>
+                <img v-if="userAvatar(u.username)" :src="userAvatar(u.username)" :alt="u.nickname" loading="lazy" @error="$event.target.style.display='none'">
+              </span>
               <span class="s-info">
                 <b>{{ u.nickname }}</b>
                 <small>@{{ u.username }}</small>
@@ -77,7 +83,10 @@
           <h3>✦ 收到的申请 <span v-if="incoming.length" class="badge">{{ incoming.length }}</span></h3>
           <div v-if="incoming.length" class="req-list">
             <div v-for="r in incoming" :key="r.id" class="req-item">
-              <span class="s-avatar">{{ (r.userNickname || r.user)[0] }}</span>
+              <span class="s-avatar s-avatar-img">
+                <span class="fallback">{{ (r.userNickname || r.user)[0] }}</span>
+                <img v-if="userAvatar(r.user)" :src="userAvatar(r.user)" :alt="r.userNickname" loading="lazy" @error="$event.target.style.display='none'">
+              </span>
               <span class="s-info"><b>{{ r.userNickname }}</b><small>@{{ r.user }}</small></span>
               <span class="btn-group">
                 <button class="btn-mini gold" @click="acceptReq(r)">通过</button>
@@ -95,7 +104,10 @@
           <h3>✦ 我的道友 <span class="cnt">{{ friends.length }}</span></h3>
           <div v-if="friends.length" class="friend-list">
             <div v-for="f in friends" :key="f.username" class="friend-item">
-              <span class="s-avatar">{{ (f.nickname || f.username)[0] }}</span>
+              <span class="s-avatar s-avatar-img">
+                <span class="fallback">{{ (f.nickname || f.username)[0] }}</span>
+                <img v-if="userAvatar(f.username)" :src="userAvatar(f.username)" :alt="f.nickname" loading="lazy" @error="$event.target.style.display='none'">
+              </span>
               <span class="s-info">
                 <b>{{ f.nickname }}</b>
                 <small>@{{ f.username }}</small>
@@ -115,7 +127,7 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getSession, fetchMe, logout } from '../composables/useAuth.js'
 import { useToast } from '../composables/useToast.js'
@@ -133,6 +145,16 @@ const { show } = useToast()
 const session = getSession()
 const nickname = ref((session && (session.nickname || session.username)) || '无名修士')
 const avatarChar = ref((nickname.value || '荒')[0])
+const AVATARS = ['shihao','huolinger','liushen','shiyi','yunxi','yuechan','qinhao','caoyusheng',
+  'damoshen','huangjingshizi','huohuang','kunpeng','mengtianzheng','qilin','qinyining','shencan',
+  'shiyunfeng','shizhongtian','suanni','tianjiaoyi','xiaota','zhenhuang']
+function userAvatar(name) {
+  if (!name) return ''
+  let h = 0
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0
+  return `/avatars/${AVATARS[h % AVATARS.length]}.jpg`
+}
+const selfAvatar = computed(() => userAvatar(session && session.username))
 const myPoints = ref(0)
 const clock = ref('')
 let timer = null
@@ -358,6 +380,12 @@ onBeforeUnmount(() => {
   font-size:15px;font-weight:800;color:var(--gold);
   background:rgba(255,224,138,.12);border:1px solid rgba(255,224,138,.35);
 }
+.s-avatar-img{position:relative;overflow:hidden}
+.s-avatar-img .fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.s-avatar-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 15%;z-index:1}
+.nav-user .avatar-img{position:relative;overflow:hidden}
+.nav-user .avatar-img .fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.nav-user .avatar-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 15%;z-index:1}
 .s-info{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
 .s-info b{font-size:13px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .s-info small{font-size:11px;color:var(--muted)}

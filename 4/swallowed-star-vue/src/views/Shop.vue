@@ -133,8 +133,11 @@
       >
         <span class="grade-badge" :style="badgeStyle(item)">{{ item.grade }}</span>
 
+        <div v-if="coverSrc(item)" class="shop-cover">
+          <img :src="coverSrc(item)" :alt="item.name + '宝物图'" loading="lazy" @error="$event.target.parentElement.classList.add('cover-failed')">
+        </div>
+
         <div class="shop-top">
-          <div class="glyph" :style="glyphStyle(item)">{{ item.glyph }}</div>
           <div class="shop-title">
             <h4>{{ item.name }}</h4>
             <span class="cat" :style="catStyle(item)">{{ item.category }}</span>
@@ -210,8 +213,11 @@
         <div class="detail-panel" :style="detailBorderStyle(confirmItem)">
           <button class="detail-close" @click="confirmItem = null">✕</button>
 
+          <div v-if="coverSrc(confirmItem)" class="detail-cover">
+            <img :src="coverSrc(confirmItem)" :alt="confirmItem.name + '宝物图'" @error="$event.target.parentElement.classList.add('cover-failed')">
+          </div>
+
           <div class="detail-head">
-            <div class="glyph big" :style="glyphStyle(confirmItem)">{{ confirmItem.glyph }}</div>
             <div>
               <h3>{{ confirmItem.name }}<span class="grade-badge inline" :style="badgeStyle(confirmItem)">{{ confirmItem.grade }}</span></h3>
               <p class="detail-loc">{{ confirmItem.category }} · {{ catTip(confirmItem.category) }}</p>
@@ -461,14 +467,16 @@ async function doRedeem(item) {
 /* ===== 展示辅助 ===== */
 const catTip = (c) => CAT_TIPS[c] || ''
 
+/* 宝物图片：优先用后端返回的 cover，未返回时按 id 回退到内置宝物图 */
+function coverSrc(item) {
+  if (!item) return ''
+  if (item.cover) return item.cover
+  return item.id ? `/shop/${item.id}.jpg` : ''
+}
+
 function badgeStyle(item) {
   const c = GRADE_COLORS[item.grade] || '#b3a684'
   return { color: c, border: `1px solid ${c}44`, background: `${c}14` }
-}
-
-function glyphStyle(item) {
-  const c = GRADE_COLORS[item.grade] || '#b3a684'
-  return { color: c, background: `${c}18`, border: `1px solid ${c}33`, boxShadow: `0 0 18px ${c}22` }
 }
 
 function catStyle(item) {
@@ -681,6 +689,24 @@ const goLogout = () => { logout(); router.push('/login') }
 .shop-card.soldout::before{background:linear-gradient(90deg,transparent,rgba(255,157,122,.5),transparent)}
 @keyframes cardIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 
+/* ===== 商品封面图 ===== */
+.shop-cover{
+  position:relative;width:calc(100% + 40px);margin:-20px -20px 14px;
+  aspect-ratio:16/9;overflow:hidden;background:rgba(255,255,255,.04);
+}
+.shop-cover img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .4s}
+.shop-card:hover .shop-cover img{transform:scale(1.05)}
+.shop-cover::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(16,13,7,.05) 45%,rgba(16,13,7,.55) 100%);
+}
+.shop-cover.cover-failed,.detail-cover.cover-failed{display:none}
+.detail-cover{
+  width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:14px;
+  margin-bottom:16px;border:1px solid var(--panel-line);background:rgba(255,255,255,.04);
+}
+.detail-cover img{display:block;width:100%;height:100%;object-fit:cover}
+
 .grade-badge{
   position:absolute;top:14px;right:14px;
   font-size:11px;padding:3px 10px;border-radius:999px;letter-spacing:2px;
@@ -688,12 +714,6 @@ const goLogout = () => { logout(); router.push('/login') }
 .grade-badge.inline{position:static;margin-left:10px;vertical-align:2px}
 
 .shop-top{display:flex;align-items:center;gap:14px;margin-bottom:12px}
-.glyph{
-  width:54px;height:54px;flex:none;border-radius:14px;
-  display:flex;align-items:center;justify-content:center;
-  font-size:26px;user-select:none;
-}
-.glyph.big{width:72px;height:72px;font-size:34px;border-radius:18px}
 .shop-title{flex:1;min-width:0}
 .shop-title h4{
   font-size:19px;letter-spacing:3px;font-weight:800;

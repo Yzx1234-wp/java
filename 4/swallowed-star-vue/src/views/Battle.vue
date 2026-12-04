@@ -77,7 +77,10 @@
       </div>
       <div class="opp-grid">
         <article v-for="o in opponents" :key="o.id" class="opp-card" :style="oppStyle(o)">
-          <div class="opp-glyph">{{ o.glyph }}</div>
+          <div class="opp-portrait">
+            <span class="opp-glyph fallback">{{ o.glyph }}</span>
+            <img v-if="oppCover(o)" :src="oppCover(o)" :alt="o.name + '立绘'" loading="lazy" @error="$event.target.style.display='none'">
+          </div>
           <h4>{{ o.name }}</h4>
           <span class="tier-badge" :style="tierStyle(o.tier)">{{ o.tier }}</span>
           <p class="opp-desc">{{ o.desc }}</p>
@@ -143,7 +146,10 @@
 
         <!-- 敌方 -->
         <div class="fighter foe" :class="[oppAnimClass, { hurtFx: oppHit, dead: oppHp <= 0 }]">
-          <div class="f-avatar foe-avatar" :style="oppAvatarStyle">{{ st.opp?.glyph }}</div>
+          <div class="f-avatar foe-avatar" :style="oppAvatarStyle">
+            <span class="fallback">{{ st.opp?.glyph }}</span>
+            <img v-if="oppCover(st.opp)" :src="oppCover(st.opp)" :alt="st.opp?.name + '立绘'" @error="$event.target.style.display='none'">
+          </div>
           <b class="f-name">{{ st.opp?.name }}</b>
           <span class="f-sub">{{ st.opp?.tier }} · 攻击 {{ st.opp?.atk }}<template v-if="st.opp?.enraged"> · 🔥 狂暴</template></span>
           <div class="hp-bar"><div class="hp-fill foe-fill" :style="{ width: oppHpPct + '%' }"></div><span class="hp-num">{{ localOppHp }} / {{ st.opp?.maxHp }}</span></div>
@@ -486,6 +492,10 @@ function oppStyle(o) {
   const c = TIER_BAR[o.tier] || '#b3a684'
   return { '--opp-c': c }
 }
+function oppCover(o) {
+  if (!o || !o.id) return ''
+  return o.cover || `/battle/${o.id}.jpg`
+}
 function oppAvatarStyle() {
   const c = TIER_BAR[st.value.opp?.tier] || '#b3a684'
   return { color: c, background: c + '14', border: '1px solid ' + c + '55', boxShadow: `0 0 24px ${c}33` }
@@ -620,14 +630,28 @@ const goLogout = () => { logout(); router.push('/login') }
   display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;
 }
 .opp-card{
-  padding:20px 18px 16px;border-radius:16px;text-align:center;position:relative;
+  padding:0 18px 16px;border-radius:16px;text-align:center;position:relative;overflow:hidden;
   background:var(--panel);border:1px solid var(--panel-line);box-shadow:var(--shadow);
   transition:.25s;animation:cardIn .5s both;
 }
 @keyframes cardIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .opp-card:hover{transform:translateY(-3px);border-color:var(--opp-c, var(--gold))}
+.opp-portrait{
+  position:relative;width:calc(100% + 36px);margin:0 -18px 12px;
+  aspect-ratio:4/3;overflow:hidden;background:rgba(255,255,255,.04);
+  border-bottom:1px solid var(--panel-line);
+}
+.opp-portrait img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 22%;position:absolute;inset:0;z-index:2;transition:transform .4s}
+.opp-card:hover .opp-portrait img{transform:scale(1.05)}
+.opp-portrait::after{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:3;
+  background:linear-gradient(180deg,rgba(16,13,7,.28) 0%,rgba(16,13,7,0) 42%,rgba(16,13,7,.6) 100%);
+}
 .opp-glyph{font-size:44px;filter:drop-shadow(0 0 12px var(--opp-c, var(--gold)))}
-.opp-card h4{margin-top:8px;font-size:17px;letter-spacing:3px;color:var(--text)}
+.opp-portrait .opp-glyph.fallback{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:56px;
+}
+.opp-card h4{margin-top:0;font-size:17px;letter-spacing:3px;color:var(--text)}
 .tier-badge{
   display:inline-block;margin-top:6px;padding:2px 12px;border-radius:999px;
   font-size:11px;font-weight:700;letter-spacing:2px;border:1px solid transparent;
@@ -713,9 +737,11 @@ const goLogout = () => { logout(); router.push('/login') }
 .f-avatar{
   width:78px;height:78px;border-radius:50%;
   display:flex;align-items:center;justify-content:center;
-  font-size:36px;font-weight:800;
+  font-size:36px;font-weight:800;position:relative;overflow:hidden;
 }
 .f-avatar.foe-avatar{font-size:40px}
+.f-avatar .fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.f-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 18%;z-index:1}
 .f-name{font-size:16px;letter-spacing:2px;color:var(--text)}
 .f-sub{font-size:11.5px;color:var(--muted);letter-spacing:1px}
 .f-chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}

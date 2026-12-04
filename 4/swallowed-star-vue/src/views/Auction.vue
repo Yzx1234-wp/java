@@ -124,8 +124,11 @@
         <span v-else-if="lot.status === 'SETTLED'" class="state-tag settled">已成交</span>
         <span v-else class="state-tag failed">流拍</span>
 
+        <div v-if="coverSrc(lot)" class="au-cover">
+          <img :src="coverSrc(lot)" :alt="lot.itemName + '拍品图'" loading="lazy" @error="$event.target.parentElement.classList.add('cover-failed')">
+        </div>
+
         <div class="au-top">
-          <div class="glyph" :style="glyphStyle(lot)">{{ lot.glyph }}</div>
           <div class="au-title">
             <h4>{{ lot.itemName }}</h4>
             <span class="cat" :style="catStyle(lot)">{{ lot.category }}</span>
@@ -228,8 +231,11 @@
         <div class="detail-panel" :style="detailBorderStyle(bidLot)">
           <button class="detail-close" @click="closeBid">✕</button>
 
+          <div v-if="coverSrc(bidLot)" class="detail-cover">
+            <img :src="coverSrc(bidLot)" :alt="bidLot.itemName + '拍品图'" @error="$event.target.parentElement.classList.add('cover-failed')">
+          </div>
+
           <div class="detail-head">
-            <div class="glyph big" :style="glyphStyle(bidLot)">{{ bidLot.glyph }}</div>
             <div>
               <h3>{{ bidLot.itemName }}<span class="grade-badge inline" :style="badgeStyle(bidLot)">{{ bidLot.grade }}</span></h3>
               <p class="detail-loc">{{ bidLot.category }} · 截拍 {{ fmtTime(bidLot.endAt) }}</p>
@@ -287,8 +293,11 @@
         <div class="detail-panel" :style="detailBorderStyle(viewLot)">
           <button class="detail-close" @click="viewLot = null">✕</button>
 
+          <div v-if="coverSrc(viewLot)" class="detail-cover">
+            <img :src="coverSrc(viewLot)" :alt="viewLot.itemName + '拍品图'" @error="$event.target.parentElement.classList.add('cover-failed')">
+          </div>
+
           <div class="detail-head">
-            <div class="glyph big" :style="glyphStyle(viewLot)">{{ viewLot.glyph }}</div>
             <div>
               <h3>{{ viewLot.itemName }}<span class="grade-badge inline" :style="badgeStyle(viewLot)">{{ viewLot.grade }}</span></h3>
               <p class="detail-loc">{{ viewLot.category }} · {{ viewLot.status === 'SETTLED' ? '已成交' : '流拍' }}</p>
@@ -385,12 +394,15 @@ const leadingCount = computed(() =>
 /* ===== 样式辅助 ===== */
 const badgeStyle = (lot) => ({ color: GRADE_COLORS[lot.grade] || '#b3a684', borderColor: (GRADE_COLORS[lot.grade] || '#b3a684') + '66' })
 const catStyle = (lot) => ({ color: CAT_COLORS[lot.category] || '#b3a684' })
-const glyphStyle = (lot) => ({
-  background: (CAT_COLORS[lot.category] || '#b3a684') + '1f',
-  borderColor: (CAT_COLORS[lot.category] || '#b3a684') + '55'
-})
 const priceStyle = () => ({ color: '#ffe08a' })
 const detailBorderStyle = (lot) => ({ borderColor: (GRADE_COLORS[lot.grade] || '#ffe08a') + '66' })
+
+/* 拍品图片：优先用后端 cover，未返回时按拍品 id 回退到内置拍品图 */
+function coverSrc(lot) {
+  if (!lot) return ''
+  if (lot.cover) return lot.cover
+  return lot.id ? `/auction/${lot.id}.jpg` : ''
+}
 
 /* ===== 倒计时 ===== */
 function remaining(lot) {
@@ -642,6 +654,18 @@ onBeforeUnmount(() => {
 .au-card:hover{border-color:rgba(255,224,138,.5);transform:translateY(-2px)}
 .au-card.done{opacity:.72}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* ===== 拍品封面图 ===== */
+.au-cover{
+  position:relative;width:calc(100% + 36px);margin:-18px -18px 0;
+  aspect-ratio:16/9;overflow:hidden;background:rgba(255,255,255,.04);flex:none;
+}
+.au-cover img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .4s}
+.au-card:hover .au-cover img{transform:scale(1.05)}
+.au-cover::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(16,13,7,.04) 45%,rgba(16,13,7,.6) 100%);
+}
+.au-cover.cover-failed,.detail-cover.cover-failed{display:none}
 .grade-badge{
   position:absolute;top:14px;right:14px;padding:3px 10px;border-radius:999px;
   font-size:11px;letter-spacing:2px;border:1px solid;background:rgba(0,0,0,.25);
@@ -661,11 +685,6 @@ onBeforeUnmount(() => {
 .state-tag.settled{color:var(--gold);border:1px solid rgba(255,224,138,.4);background:rgba(255,224,138,.1)}
 .state-tag.failed{color:var(--muted);border:1px solid var(--panel-line);background:rgba(255,255,255,.03)}
 .au-top{display:flex;align-items:center;gap:12px}
-.glyph{
-  width:52px;height:52px;flex:none;display:flex;align-items:center;justify-content:center;
-  font-size:26px;border-radius:14px;border:1px solid;
-}
-.glyph.big{width:64px;height:64px;font-size:32px}
 .au-title h4{font-size:16.5px;letter-spacing:1px;color:var(--text)}
 .cat{font-size:11.5px;letter-spacing:2px}
 .desc{font-size:12.5px;line-height:1.7;color:var(--muted);letter-spacing:.5px;min-height:42px}
@@ -730,6 +749,11 @@ onBeforeUnmount(() => {
   padding:22px 22px 20px;border-radius:20px;border:1px solid rgba(255,224,138,.35);
   background:rgba(26,21,12,.97);box-shadow:0 24px 70px rgba(10,6,0,.7),0 0 40px rgba(255,224,138,.12);
 }
+.detail-cover{
+  width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:14px;
+  margin-bottom:16px;border:1px solid var(--panel-line);background:rgba(255,255,255,.04);
+}
+.detail-cover img{display:block;width:100%;height:100%;object-fit:cover}
 .detail-close{
   position:absolute;top:14px;right:14px;width:28px;height:28px;border-radius:999px;cursor:pointer;
   border:1px solid var(--panel-line);background:rgba(255,255,255,.04);color:var(--muted);font-size:13px;

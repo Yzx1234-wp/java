@@ -303,7 +303,7 @@ async function loadPoints() {
   try {
     const res = await pointsApi()
     myPoints.value = (res.data && res.data.points) || 0
-  } catch (e) {
+  } catch {
     myPoints.value = 0
   }
 }

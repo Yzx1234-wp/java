@@ -152,7 +152,10 @@
           <!-- 我的任务 -->
           <div v-if="activeTab === 'quests'" class="list-zone">
             <div v-for="q in quests" :key="'q' + q.questId" class="line-item" @click="goQuests">
-              <span class="glyph" :style="glyphStyle(q.grade)">{{ q.glyph }}</span>
+              <span class="glyph line-cover" :style="glyphStyle(q.grade)">
+                <span class="fallback">{{ q.glyph }}</span>
+                <img v-if="questCover(q.questId)" :src="questCover(q.questId)" :alt="q.name" loading="lazy" @error="$event.target.style.display='none'">
+              </span>
               <div class="line-main">
                 <b>{{ q.name }}</b>
                 <span class="line-sub">{{ q.grade }}级 · {{ q.status === 'COMPLETED' ? '完成于 ' + fmtTime(q.completedAt) : '接取于 ' + fmtTime(q.acceptedAt) }}</span>
@@ -168,7 +171,10 @@
           <!-- 我的秘境 -->
           <div v-if="activeTab === 'realms'" class="list-zone">
             <div v-for="r in realms" :key="'r' + r.realmId" class="line-item" @click="goRealms">
-              <span class="glyph" :style="glyphStyle(r.grade)">{{ r.glyph }}</span>
+              <span class="glyph line-cover" :style="glyphStyle(r.grade)">
+                <span class="fallback">{{ r.glyph }}</span>
+                <img v-if="realmCover(r.realmId)" :src="realmCover(r.realmId)" :alt="r.name" loading="lazy" @error="$event.target.style.display='none'">
+              </span>
               <div class="line-main">
                 <b>{{ r.name }}</b>
                 <span class="line-sub">{{ r.grade }}级 · {{ r.status === 'COMPLETED' ? '完成于 ' + fmtTime(r.completedAt) : '报名于 ' + fmtTime(r.signedAt) }}</span>
@@ -208,7 +214,10 @@
               :class="{ equipped: i.equipped }"
               @click="goShop"
             >
-              <span class="glyph" :style="glyphStyle(i.grade)">{{ i.glyph || '🎁' }}</span>
+              <span class="glyph line-cover" :style="glyphStyle(i.grade)">
+                <span class="fallback">{{ i.glyph || '🎁' }}</span>
+                <img v-if="itemCover(i.itemId)" :src="itemCover(i.itemId)" :alt="i.name" loading="lazy" @error="$event.target.style.display='none'">
+              </span>
               <div class="line-main">
                 <b>
                   {{ i.name }}<span v-if="i.count > 1" class="bag-cnt">×{{ i.count }}</span>
@@ -386,6 +395,15 @@ function reload() {
 function glyphStyle(grade) {
   const c = GRADE_COLORS[grade] || '#b3a684'
   return { color: c, background: `${c}18`, border: `1px solid ${c}33`, boxShadow: `0 0 14px ${c}22` }
+}
+function itemCover(id) {
+  return id ? `/shop/${id}.jpg` : ''
+}
+function questCover(id) {
+  return id ? `/quest/${id}.jpg` : ''
+}
+function realmCover(id) {
+  return id ? `/realm/${id}.jpg` : ''
 }
 
 function pointsStyle(grade) {
@@ -638,6 +656,9 @@ const goLogout = () => { logout(); router.push('/login') }
   width:44px;height:44px;flex:none;border-radius:12px;
   display:flex;align-items:center;justify-content:center;font-size:22px;user-select:none;
 }
+.line-cover{position:relative;overflow:hidden}
+.line-cover .fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.line-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
 .line-main{flex:1;min-width:0}
 .line-main b{
   display:block;font-size:14px;letter-spacing:1.5px;font-weight:700;

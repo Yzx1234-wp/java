@@ -178,7 +178,10 @@
         >
           <span class="gf-grade" :style="badgeStyle(g)">{{ g.grade }}</span>
           <div class="gf-top">
-            <div class="glyph" :style="glyphStyle(g)">{{ g.glyph }}</div>
+            <div class="gf-cover" :style="glyphStyle(g)">
+              <span class="fallback">{{ g.glyph }}</span>
+              <img v-if="gongfaCover(g)" :src="gongfaCover(g)" :alt="g.name + '封面'" loading="lazy" @error="$event.target.style.display='none'">
+            </div>
             <div class="gf-title">
               <h4>{{ g.name }}</h4>
               <span class="gf-cat">{{ g.cat }} · 品阶 {{ g.rank }}</span>
@@ -443,6 +446,10 @@ function badgeStyle(g) {
 function glyphStyle(g) {
   const c = GRADE_COLORS[g.grade] || '#b3a684'
   return { color: c, background: `${c}18`, border: `1px solid ${c}33`, boxShadow: `0 0 16px ${c}22` }
+}
+function gongfaCover(g) {
+  if (!g || !g.id) return ''
+  return `/gongfa/${g.id}.jpg`
 }
 
 function logIcon(type) {
@@ -745,6 +752,12 @@ const goLogout = () => { logout(); router.push('/login') }
   width:46px;height:46px;flex:none;border-radius:12px;
   display:flex;align-items:center;justify-content:center;font-size:22px;user-select:none;
 }
+.gf-cover{
+  width:46px;height:46px;flex:none;border-radius:12px;overflow:hidden;position:relative;
+  display:flex;align-items:center;justify-content:center;font-size:22px;
+}
+.gf-cover .fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.gf-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
 .gf-title{flex:1;min-width:0;padding-right:44px}
 .gf-title h4{
   font-size:15px;letter-spacing:1.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;

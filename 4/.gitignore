@@ -1,0 +1,46 @@
+# ===== 依赖与构建产物 =====
+node_modules/
+target/
+dist/
+dist_*/
+dist-*/dist*/
+*.jar
+!springBootTest/mvnw*
+.mvn/wrapper/maven-wrapper.jar
+
+# ===== 前端 Vite =====
+swallowed-star-vue/dist/
+swallowed-star-vue/dist_*/
+swallowed-star-vue/dist-*/
+swallowed-star-vue/node_modules/
+swallowed-star-vue/.vite/
+swallowed-star-vue/vite.config.js.timestamp-*.mjs
+
+# ===== 本地环境变量（可能含敏感地址/密钥） =====
+.env
+.env.local
+.env.*.local
+
+# ===== 日志 =====
+*.log
+log/
+logs/
+springBootTest/log/
+
+# ===== IDE / 系统 =====
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+*.swp
+
+# ===== 测试与临时产物 =====
+# 截图、临时构建目录、CDP 测试的临时用户数据
+swallowed-star-vue/outputs/*.png
+swallowed-star-vue/dist_verify/
+swallowed-star-vue/dist_build2/
+swallowed-star-vue/dist-check/
+swallowed-star-vue/dist-quest-check/
+__pycache__/
+*.pyc
