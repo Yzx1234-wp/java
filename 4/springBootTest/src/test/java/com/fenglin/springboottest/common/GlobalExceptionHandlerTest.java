@@ -56,7 +56,7 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void 未知唯一键映射为通用「内容」() {
+    void 未知唯一键映射为通用内容() {
         Result<Void> r = handler.onDuplicateKey(new DuplicateKeyException(
                 "Duplicate entry 'x' for key 'other_table.uk_other'"));
         assertEquals("内容「x」已存在，请换一个", r.getMessage());
