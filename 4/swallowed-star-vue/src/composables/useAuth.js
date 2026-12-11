@@ -7,10 +7,10 @@ const SESSION_KEY = 'ss_session'
 export async function login(username, password) {
   const res = await loginApi(username, password)
   if (!res || !res.data) return false
-  const { token, username: un, nickname, permission } = res.data
+  const { token, username: un, nickname, avatar, permission } = res.data
   localStorage.setItem(TOKEN_KEY, token)
   // permission：0 管理员 / 1 默认（普通修士），首页据此显隐「后台管理」按钮
-  localStorage.setItem(SESSION_KEY, JSON.stringify({ username: un, nickname: nickname || un, permission: permission === 0 ? 0 : 1 }))
+  localStorage.setItem(SESSION_KEY, JSON.stringify({ username: un, nickname: nickname || un, avatar: avatar || '', permission: permission === 0 ? 0 : 1 }))
   return true
 }
 
@@ -38,12 +38,18 @@ export async function fetchMe() {
   try {
     const res = await meApi()
     if (res && res.data) {
-      const { username, nickname, permission } = res.data
-      localStorage.setItem(SESSION_KEY, JSON.stringify({ username, nickname: nickname || username, permission: permission === 0 ? 0 : 1 }))
+      const { username, nickname, avatar, permission } = res.data
+      localStorage.setItem(SESSION_KEY, JSON.stringify({ username, nickname: nickname || username, avatar: avatar || '', permission: permission === 0 ? 0 : 1 }))
       return res.data
     }
   } catch { /* token 失效等 */ }
   return null
+}
+
+/** 头像上传/清除后同步刷新本地会话，避免导航栏使用旧头像。 */
+export function updateSessionAvatar(avatar) {
+  const session = getSession()
+  if (session) localStorage.setItem(SESSION_KEY, JSON.stringify({ ...session, avatar: avatar || '' }))
 }
 
 export function logout() {

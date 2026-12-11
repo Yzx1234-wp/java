@@ -19,6 +19,9 @@ public class ProfileVO {
     /** 昵称 */
     private String nickname;
 
+    /** 头像图片（data URI，未设置时为 null） */
+    private String avatar;
+
     /** 注册时间（加入大荒之日） */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createdAt;

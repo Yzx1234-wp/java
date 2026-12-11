@@ -89,6 +89,7 @@ public class AdminUserController {
             vo.setId(u.getId());
             vo.setUsername(u.getUsername());
             vo.setNickname(u.getNickname());
+            vo.setAvatar(u.getAvatar());
             vo.setCreatedAt(u.getCreatedAt());
             // 总积分 = 已确认完成的任务积分 + 已确认完成的秘境积分
             vo.setPoints(pointsMap.getOrDefault(u.getUsername(), 0)
@@ -127,10 +128,27 @@ public class AdminUserController {
         vo.setId(old.getId());
         vo.setUsername(old.getUsername());
         vo.setNickname(nickname);
+        vo.setAvatar(old.getAvatar());
         vo.setCreatedAt(old.getCreatedAt());
         vo.setAdmin(adminGuard.isAdmin(old.getUsername()));
         vo.setPermission(old.getPermission() == null ? 1 : old.getPermission());
         return Result.ok(vo);
+    }
+
+    /** 清除修士头像，恢复昵称首字默认头像（含管理员账号，便于违规图片清理）。 */
+    @DeleteMapping("/{id}/avatar")
+    public Result<Void> removeAvatar(@PathVariable Long id, HttpServletRequest request) {
+        Result<Void> auth = adminGuard.check(request);
+        if (auth != null) {
+            return Result.fail(auth.getCode(), auth.getMessage());
+        }
+        if (!userService.update(Wrappers.<User>lambdaUpdate()
+                .eq(User::getId, id).set(User::getAvatar, null))) {
+            return userService.getById(id) == null
+                    ? Result.fail(404, "账号不存在，可能已被删除")
+                    : Result.fail(500, "头像清除失败，请稍后重试");
+        }
+        return Result.ok();
     }
 
     /** 重置密码（管理员操作，无需旧密码） */

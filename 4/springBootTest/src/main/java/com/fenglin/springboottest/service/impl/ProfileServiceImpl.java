@@ -81,6 +81,9 @@ public class ProfileServiceImpl extends ServiceImpl<UserMapper, User> implements
     @Autowired
     private CultivationLogMapper cultivationLogMapper;
 
+    @Autowired
+    private com.fenglin.springboottest.service.DailyService dailyService;
+
     @Override
     public ProfileVO summary(String username) {
         User user = getOne(Wrappers.<User>lambdaQuery().eq(User::getUsername, username));
@@ -92,12 +95,14 @@ public class ProfileServiceImpl extends ServiceImpl<UserMapper, User> implements
             vo.setUsername(user.getUsername());
             vo.setNickname(user.getNickname() == null || user.getNickname().isBlank()
                     ? user.getUsername() : user.getNickname());
+            vo.setAvatar(user.getAvatar());
             vo.setCreatedAt(user.getCreatedAt());
         }
 
         // 只有后台确认完成的记录才计入积分（任务 + 秘境）；
         // 商店兑换消耗同一份积分：累计获得 - 已消耗 = 当前可用
-        int earned = acceptMapper.sumPoints(username) + signupMapper.sumPoints(username);
+        int dailyBonus = dailyService.earnedBonus(username);
+        int earned = acceptMapper.sumPoints(username) + signupMapper.sumPoints(username) + dailyBonus;
         int spent = shopService.spentPoints(username);
         int points = Math.max(0, earned - spent);
         long questCount = acceptMapper.selectCount(Wrappers.<QuestAccept>lambdaQuery()

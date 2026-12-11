@@ -17,6 +17,9 @@ public class AdminUserVO {
 
     private String nickname;
 
+    /** 头像图片（data URI，未设置时为 null） */
+    private String avatar;
+
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createdAt;
 

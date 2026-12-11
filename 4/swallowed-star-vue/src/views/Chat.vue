@@ -13,6 +13,7 @@
     <div class="nav-menu">
       <button class="nav-item" @click="goHome">功法首页</button>
       <button class="nav-item" @click="goCharacters">人物介绍</button>
+      <button class="nav-item" @click="goLeaderboard">全服排行榜</button>
       <button class="nav-item" @click="goRealms">秘境首页</button>
       <button class="nav-item" @click="goQuests">任务接取</button>
       <button class="nav-item" @click="goShop">商店兑换</button>
@@ -20,6 +21,7 @@
       <button class="nav-item" @click="goCultivation">修炼境界</button>
       <button class="nav-item active">好友</button>
       <button class="nav-item" @click="goBattle">大荒斗法</button>
+      <button class="nav-item" @click="goDaily">每日签到</button>
       <button class="nav-item" @click="goProfile">我的主页</button>
     </div>
 
@@ -27,7 +29,7 @@
     <span class="clock">{{ clock }}</span>
 
     <div class="nav-user">
-      <span class="avatar">{{ avatarChar }}</span>
+      <UserAvatar class="avatar" :avatar="selfAvatar" :name="nickname" />
       <span class="name">{{ nickname }}</span>
       <span class="points-chip" title="查看我的主页" @click="router.push('/profile')">✦ {{ myPoints }}</span>
       <button class="btn-exit" @click="goLogout">
@@ -51,7 +53,7 @@
       <div class="chat-topbar">
         <button class="btn-mini" @click="goBack">← 返回好友</button>
         <span class="peer-tag">
-          <span class="s-avatar sm">{{ (peerNickname || '道')[0] }}</span>
+          <UserAvatar class="s-avatar sm" :avatar="peerAvatar" :name="peerNickname" />
           <span class="peer-name">{{ peerNickname }} <small v-if="peer">@{{ peer }}</small></span>
         </span>
       </div>
@@ -73,6 +75,7 @@
 </template>
 
 <script setup>
+import UserAvatar from '../components/UserAvatar.vue'
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getSession, fetchMe, logout } from '../composables/useAuth.js'
@@ -88,6 +91,7 @@ const { show } = useToast()
 const session = getSession()
 const nickname = ref((session && (session.nickname || session.username)) || '无名修士')
 const avatarChar = ref((nickname.value || '荒')[0])
+const selfAvatar = ref((session && session.avatar) || '')
 const myPoints = ref(0)
 const clock = ref('')
 let timer = null
@@ -95,6 +99,7 @@ let timer = null
 /* ===== 对话对象与消息 ===== */
 const peer = ref('')
 const peerNickname = ref('…')
+const peerAvatar = ref('')
 const ready = ref(false)
 const messages = ref([])
 const chatDraft = ref('')
@@ -130,6 +135,7 @@ async function resolvePeer() {
     }
     peer.value = hit.username
     peerNickname.value = hit.nickname || hit.username
+    peerAvatar.value = hit.avatar || ''
     ready.value = true
     await pollChat(true)
     chatTimer = setInterval(() => pollChat(false), 2500)
@@ -174,12 +180,14 @@ async function sendMsg() {
 /* ===== 导航跳转 ===== */
 const goHome = () => router.push('/home')
 const goCharacters = () => router.push('/characters')
+const goLeaderboard = () => router.push('/leaderboard')
 const goRealms = () => router.push('/realms')
 const goQuests = () => router.push('/quests')
 const goShop = () => router.push('/shop')
 const goAuction = () => router.push('/auction')
 const goCultivation = () => router.push('/cultivation')
 const goBattle = () => router.push('/battle')
+const goDaily = () => router.push('/daily')
 const goProfile = () => router.push('/profile')
 const goBack = () => router.push('/friends')
 const goLogout = () => { logout(); router.push('/login') }
@@ -203,6 +211,7 @@ onMounted(async () => {
   }
   nickname.value = me.nickname || me.username || nickname.value
   avatarChar.value = (nickname.value || '荒')[0]
+  selfAvatar.value = me.avatar || ''
 
   loadPoints()
   await resolvePeer()

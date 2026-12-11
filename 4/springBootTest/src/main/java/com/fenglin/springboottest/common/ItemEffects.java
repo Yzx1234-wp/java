@@ -56,6 +56,14 @@ public final class ItemEffects {
     private ItemEffects() {
     }
 
+    /**
+     * 武器品阶 → 装备战力（未知品阶按上乘 90 兜底）。
+     * <p>排行榜需要按品阶批量换算战力，故单独暴露，与 {@link #of(ShopItem)} 同源。</p>
+     */
+    public static int weaponPower(String grade) {
+        return WEAPON_POWER.getOrDefault(grade == null ? "" : grade.trim(), 90);
+    }
+
     /** 解析物品效果；无法生效的物品返回 null（前端据此隐藏使用按钮） */
     public static Effect of(ShopItem item) {
         if (item == null) {
@@ -63,7 +71,7 @@ public final class ItemEffects {
         }
         String category = item.getCategory();
         if ("武器".equals(category)) {
-            int power = WEAPON_POWER.getOrDefault(item.getGrade(), 90);
+            int power = weaponPower(item.getGrade());
             return new Effect(TYPE_POWER, power, 0, "装备后战力 +" + power);
         }
         if ("丹药".equals(category)) {

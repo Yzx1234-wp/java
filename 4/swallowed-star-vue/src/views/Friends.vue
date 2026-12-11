@@ -13,6 +13,7 @@
     <div class="nav-menu">
       <button class="nav-item" @click="goHome">功法首页</button>
       <button class="nav-item" @click="goCharacters">人物介绍</button>
+      <button class="nav-item" @click="goLeaderboard">全服排行榜</button>
       <button class="nav-item" @click="goRealms">秘境首页</button>
       <button class="nav-item" @click="goQuests">任务接取</button>
       <button class="nav-item" @click="goShop">商店兑换</button>
@@ -20,6 +21,7 @@
       <button class="nav-item" @click="goCultivation">修炼境界</button>
       <button class="nav-item active">好友</button>
       <button class="nav-item" @click="goBattle">大荒斗法</button>
+      <button class="nav-item" @click="goDaily">每日签到</button>
       <button class="nav-item" @click="goProfile">我的主页</button>
     </div>
 
@@ -27,10 +29,7 @@
     <span class="clock">{{ clock }}</span>
 
     <div class="nav-user">
-      <span class="avatar avatar-img" :title="nickname">
-        <span class="fallback">{{ avatarChar }}</span>
-        <img v-if="selfAvatar" :src="selfAvatar" :alt="nickname" @error="$event.target.style.display='none'">
-      </span>
+      <UserAvatar class="avatar avatar-img" :avatar="selfAvatar" :name="nickname" />
       <span class="name">{{ nickname }}</span>
       <span class="points-chip" title="查看我的主页" @click="router.push('/profile')">✦ {{ myPoints }}</span>
       <button class="btn-exit" @click="goLogout">
@@ -62,10 +61,7 @@
           </div>
           <div v-if="searchResults.length" class="search-list">
             <div v-for="u in searchResults" :key="u.username" class="search-item">
-              <span class="s-avatar s-avatar-img">
-                <span class="fallback">{{ (u.nickname || u.username)[0] }}</span>
-                <img v-if="userAvatar(u.username)" :src="userAvatar(u.username)" :alt="u.nickname" loading="lazy" @error="$event.target.style.display='none'">
-              </span>
+              <UserAvatar class="s-avatar s-avatar-img" :avatar="u.avatar" :name="u.nickname || u.username" />
               <span class="s-info">
                 <b>{{ u.nickname }}</b>
                 <small>@{{ u.username }}</small>
@@ -83,10 +79,7 @@
           <h3>✦ 收到的申请 <span v-if="incoming.length" class="badge">{{ incoming.length }}</span></h3>
           <div v-if="incoming.length" class="req-list">
             <div v-for="r in incoming" :key="r.id" class="req-item">
-              <span class="s-avatar s-avatar-img">
-                <span class="fallback">{{ (r.userNickname || r.user)[0] }}</span>
-                <img v-if="userAvatar(r.user)" :src="userAvatar(r.user)" :alt="r.userNickname" loading="lazy" @error="$event.target.style.display='none'">
-              </span>
+              <UserAvatar class="s-avatar s-avatar-img" :avatar="r.userAvatar" :name="r.userNickname || r.user" />
               <span class="s-info"><b>{{ r.userNickname }}</b><small>@{{ r.user }}</small></span>
               <span class="btn-group">
                 <button class="btn-mini gold" @click="acceptReq(r)">通过</button>
@@ -104,10 +97,7 @@
           <h3>✦ 我的道友 <span class="cnt">{{ friends.length }}</span></h3>
           <div v-if="friends.length" class="friend-list">
             <div v-for="f in friends" :key="f.username" class="friend-item">
-              <span class="s-avatar s-avatar-img">
-                <span class="fallback">{{ (f.nickname || f.username)[0] }}</span>
-                <img v-if="userAvatar(f.username)" :src="userAvatar(f.username)" :alt="f.nickname" loading="lazy" @error="$event.target.style.display='none'">
-              </span>
+              <UserAvatar class="s-avatar s-avatar-img" :avatar="f.avatar" :name="f.nickname || f.username" />
               <span class="s-info">
                 <b>{{ f.nickname }}</b>
                 <small>@{{ f.username }}</small>
@@ -127,8 +117,9 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import UserAvatar from '../components/UserAvatar.vue'
 import { getSession, fetchMe, logout } from '../composables/useAuth.js'
 import { useToast } from '../composables/useToast.js'
 import { pointsApi } from '../api/quest.js'
@@ -145,16 +136,7 @@ const { show } = useToast()
 const session = getSession()
 const nickname = ref((session && (session.nickname || session.username)) || '无名修士')
 const avatarChar = ref((nickname.value || '荒')[0])
-const AVATARS = ['shihao','huolinger','liushen','shiyi','yunxi','yuechan','qinhao','caoyusheng',
-  'damoshen','huangjingshizi','huohuang','kunpeng','mengtianzheng','qilin','qinyining','shencan',
-  'shiyunfeng','shizhongtian','suanni','tianjiaoyi','xiaota','zhenhuang']
-function userAvatar(name) {
-  if (!name) return ''
-  let h = 0
-  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0
-  return `/avatars/${AVATARS[h % AVATARS.length]}.jpg`
-}
-const selfAvatar = computed(() => userAvatar(session && session.username))
+const selfAvatar = ref((session && session.avatar) || '')
 const myPoints = ref(0)
 const clock = ref('')
 let timer = null
@@ -255,12 +237,14 @@ function goChat(f) {
 /* ===== 导航跳转 ===== */
 const goHome = () => router.push('/home')
 const goCharacters = () => router.push('/characters')
+const goLeaderboard = () => router.push('/leaderboard')
 const goRealms = () => router.push('/realms')
 const goQuests = () => router.push('/quests')
 const goShop = () => router.push('/shop')
 const goAuction = () => router.push('/auction')
 const goCultivation = () => router.push('/cultivation')
 const goBattle = () => router.push('/battle')
+const goDaily = () => router.push('/daily')
 const goProfile = () => router.push('/profile')
 const goLogout = () => { logout(); router.push('/login') }
 
@@ -283,6 +267,7 @@ onMounted(async () => {
   }
   nickname.value = me.nickname || me.username || nickname.value
   avatarChar.value = (nickname.value || '荒')[0]
+  selfAvatar.value = me.avatar || ''
 
   await reloadAll()
   // 未读消息轮询：新私信角标实时可见

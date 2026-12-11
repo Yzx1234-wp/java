@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS star_user (
   username    VARCHAR(32)  NOT NULL                COMMENT '账号',
   password    VARCHAR(128) NOT NULL                COMMENT '密码（明文存储，演示项目不做加密）',
   nickname    VARCHAR(64)  DEFAULT NULL            COMMENT '昵称',
+  avatar      MEDIUMTEXT   DEFAULT NULL            COMMENT '头像图片 data URI（JPG/PNG/WebP，最大1MB）',
   permission  TINYINT      NOT NULL DEFAULT 1      COMMENT '权限：0 管理员 / 1 默认（普通修士）',
   created_at  DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   PRIMARY KEY (id),
@@ -256,6 +257,16 @@ PREPARE pw_stmt FROM @ddl;
 EXECUTE pw_stmt;
 DEALLOCATE PREPARE pw_stmt;
 
+-- 12.1) 用户头像列迁移（2026-12-11 新增，老库自动补列）
+SET @cnt := (SELECT COUNT(*) FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'star_user' AND COLUMN_NAME = 'avatar');
+SET @ddl := IF(@cnt = 0,
+  'ALTER TABLE star_user ADD COLUMN avatar MEDIUMTEXT DEFAULT NULL COMMENT ''头像图片 data URI（JPG/PNG/WebP，最大1MB）''',
+  'DO 0');
+PREPARE pw_stmt FROM @ddl;
+EXECUTE pw_stmt;
+DEALLOCATE PREPARE pw_stmt;
+
 -- 顺带把旧库的密码列注释改为「明文存储」（列类型不变，无需动数据，DataInitializer 会做明文迁移）
 SET @ddl := 'ALTER TABLE star_user MODIFY COLUMN password VARCHAR(128) NOT NULL COMMENT ''密码（明文存储，演示项目不做加密）''';
 PREPARE pw_stmt FROM @ddl;
@@ -493,3 +504,36 @@ CREATE TABLE IF NOT EXISTS battle_log (
   PRIMARY KEY (id),
   KEY idx_battle_user (username, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='大荒斗法战绩留痕';
+
+-- ============================================================
+-- 17) 每日签到 + 日常任务（2026-12-11 新增）
+--     签到：每账号每日一次，连续签到奖励递增，积分计入 earned；
+--     日常任务：引导玩遍各模块（参悟/吐纳/悬赏/秘境/宝库/斗法/论道/竞拍），
+--     当日完成对应行为后可在签到页领取积分，每任务每日一次。
+--     points 与 quest_accept/realm_signup 的发放同口径，计入可用积分来源。
+-- ============================================================
+-- 17.1) 签到记录（每账号每日一行）
+CREATE TABLE IF NOT EXISTS daily_checkin (
+  id           BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+  username     VARCHAR(32) NOT NULL                COMMENT '账号',
+  checkin_date DATE        NOT NULL                COMMENT '签到日期',
+  streak       INT         NOT NULL DEFAULT 1      COMMENT '连续签到天数（断签重头计）',
+  points       INT         NOT NULL DEFAULT 0      COMMENT '本次签到获得的积分',
+  created_at   DATETIME    DEFAULT CURRENT_TIMESTAMP COMMENT '签到时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_checkin_user_date (username, checkin_date),
+  KEY idx_checkin_user (username)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='每日签到记录（积分来源账本）';
+
+-- 17.2) 日常任务领取记录（每账号每任务每日一行，存在即已领取）
+CREATE TABLE IF NOT EXISTS daily_task_log (
+  id           BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+  username     VARCHAR(32) NOT NULL                COMMENT '账号',
+  task_code    VARCHAR(32) NOT NULL                COMMENT '任务编码（对应 DailyQuests 配置）',
+  task_date    DATE        NOT NULL                COMMENT '完成日期',
+  points       INT         NOT NULL DEFAULT 0      COMMENT '领取的积分',
+  claimed_at   DATETIME    DEFAULT CURRENT_TIMESTAMP COMMENT '领取时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_task_user_date (username, task_code, task_date),
+  KEY idx_task_user (username)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='日常任务领取记录（积分来源账本）';

@@ -404,7 +404,7 @@ public class BattleServiceImpl implements BattleService {
         int attack = (Integer) power.get("total");
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("nickname", nickname);
-        m.put("avatar", nickname.substring(0, 1));
+        m.put("avatar", user == null ? null : user.getAvatar());
         m.put("realmName", power.get("realmName"));
         m.put("attack", attack);
         m.put("maxHp", 1000 + attack * 2);

@@ -1,5 +1,6 @@
 package com.fenglin.springboottest.config;
 
+import com.fenglin.springboottest.common.CultivationLadder;
 import com.fenglin.springboottest.entity.User;
 import com.fenglin.springboottest.service.UserService;
 import com.fenglin.springboottest.service.impl.UserServiceImpl;
@@ -46,6 +47,132 @@ public class DataInitializer implements CommandLineRunner {
         migrateCharacterAvatarColumn();
         migrateShopOrderItemIdNullable();
         seedAuctionLots();
+        seedDemoRankPlayers();
+    }
+
+    /** 演示修士（全服排行榜用）：账号 / 昵称 / 境界序号 / 突破次数 / 失败次数 / 武器名 / 斗法胜场 / 完成任务 id / 通关秘境 id */
+    private record DemoPlayer(String username, String nickname, int realmIndex, int breakthrough,
+                              int fail, String weapon, int battleWins,
+                              List<Long> questIds, List<Long> realmIds) {
+    }
+
+    /**
+     * 全服排行榜演示修士（幂等）：首次启动灌入 12 位修士，让四榜有真实层次对比。
+     *
+     * <p>积分不写死在任何字段里，全部由真实账本产生：任务接取（COMPLETED，按任务表当时积分）、
+     * 秘境报名（COMPLETED）、宝库兑换（武器消耗）。因此与个人主页 / 钱包口径完全一致，
+     * 删掉这些记录，榜单积分同步回退。</p>
+     */
+    private void seedDemoRankPlayers() {
+        try {
+            Integer exists = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM star_user WHERE username = ?", Integer.class, "yejingchen");
+            if (exists != null && exists > 0) {
+                return;
+            }
+            List<DemoPlayer> players = List.of(
+                    new DemoPlayer("yejingchen", "叶惊尘", 16, 22, 3, "星辰剑", 18,
+                            List.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L), List.of(1L, 2L, 3L)),
+                    new DemoPlayer("luoqingshuang", "洛青霜", 15, 19, 4, "妖皇尺", 12,
+                            List.of(1L, 3L, 4L, 5L, 6L, 9L), List.of(1L, 2L, 5L)),
+                    new DemoPlayer("chutiankuo", "楚天阔", 14, 17, 5, "白骨大棒", 9,
+                            List.of(3L, 4L, 6L, 7L, 9L, 10L), List.of(2L, 5L)),
+                    new DemoPlayer("murongqingxue", "慕容清雪", 13, 15, 2, "玄铁重剑", 7,
+                            List.of(5L, 6L, 7L, 9L), List.of(5L)),
+                    new DemoPlayer("xiaowuya", "萧无涯", 12, 13, 6, null, 6,
+                            List.of(6L, 8L, 9L, 10L), List.of(6L)),
+                    new DemoPlayer("qinmobai", "秦墨白", 11, 11, 3, "玄铁重剑", 5,
+                            List.of(7L, 9L, 10L), List.of()),
+                    new DemoPlayer("guchangfeng", "顾长风", 10, 9, 4, null, 4,
+                            List.of(9L, 10L), List.of()),
+                    new DemoPlayer("yunzhonghe", "云中鹤", 9, 8, 2, null, 3,
+                            List.of(8L, 9L), List.of()),
+                    new DemoPlayer("baifengming", "白凤鸣", 8, 7, 3, null, 2,
+                            List.of(9L), List.of()),
+                    new DemoPlayer("tangxiaowan", "唐小婉", 7, 6, 5, null, 1,
+                            List.of(), List.of()),
+                    new DemoPlayer("shentianshu", "沈天枢", 5, 4, 2, null, 1,
+                            List.of(10L), List.of()),
+                    new DemoPlayer("sujiuge", "苏九歌", 3, 2, 1, null, 0,
+                            List.of(), List.of()));
+
+            // 斗法对手（留档：名称 + 档位）
+            String[][] opponents = {
+                    {"堕落仙帝残魂", "仙帝"}, {"虚神界神念", "仙王"},
+                    {"黑雾凶物", "真仙"}, {"太古凶兽", "尊者"}};
+
+            int order = 0;
+            for (DemoPlayer p : players) {
+                order++;
+                // 1) 账号（演示密码同为 123456，便于直接登录看效果）
+                jdbcTemplate.update("INSERT INTO star_user (username, password, nickname, permission, created_at) "
+                                + "VALUES (?, '123456', ?, 1, DATE_SUB(NOW(), INTERVAL ? DAY))",
+                        p.username(), p.nickname(), 60 - order * 3);
+
+                // 2) 修炼档案：本境修为取所需的一部分，历史累计 = 前序各境所需之和 + 本境已积
+                int need = CultivationLadder.need(p.realmIndex());
+                int exp = need <= 0 ? 0 : (int) Math.round(need * (0.35 + (order % 4) * 0.12));
+                int totalExp = exp;
+                for (int k = 0; k < p.realmIndex(); k++) {
+                    totalExp += CultivationLadder.need(k);
+                }
+                jdbcTemplate.update("INSERT INTO user_cultivation "
+                                + "(username, realm_index, exp, total_exp, breakthrough_count, fail_count) "
+                                + "VALUES (?, ?, ?, ?, ?, ?)",
+                        p.username(), p.realmIndex(), exp, totalExp, p.breakthrough(), p.fail());
+
+                // 3) 任务接取（已完成 → 积分按任务表当时积分发放，与真实记录同源）
+                for (Long questId : p.questIds()) {
+                    jdbcTemplate.update("INSERT IGNORE INTO quest_accept "
+                                    + "(quest_id, username, points, status, accepted_at, completed_at, completed_by) "
+                                    + "SELECT id, ?, points, 'COMPLETED', "
+                                    + "DATE_SUB(NOW(), INTERVAL ? DAY), DATE_SUB(NOW(), INTERVAL ? DAY), '系统' "
+                                    + "FROM quest WHERE id = ?",
+                            p.username(), 40 - order, 30 - order, questId);
+                }
+
+                // 4) 秘境报名（已通关 → 积分按秘境表当时奖励发放）
+                for (Long realmId : p.realmIds()) {
+                    jdbcTemplate.update("INSERT IGNORE INTO realm_signup "
+                                    + "(realm_id, username, points, status, signed_at, completed_at, completed_by) "
+                                    + "SELECT id, ?, points, 'COMPLETED', "
+                                    + "DATE_SUB(NOW(), INTERVAL ? DAY), DATE_SUB(NOW(), INTERVAL ? DAY), '系统' "
+                                    + "FROM secret_realm WHERE id = ?",
+                            p.username(), 35 - order, 28 - order, realmId);
+                }
+
+                // 5) 斗法战绩（留痕，用于天骄分的实战维度）
+                for (int w = 0; w < p.battleWins(); w++) {
+                    String[] op = opponents[w % opponents.length];
+                    jdbcTemplate.update("INSERT INTO battle_log "
+                                    + "(username, opponent_name, opponent_tier, result, rounds, player_hp_left, "
+                                    + "exp_gain, power_snapshot, created_at) "
+                                    + "VALUES (?, ?, ?, 'WIN', ?, ?, ?, ?, DATE_SUB(NOW(), INTERVAL ? HOUR))",
+                            p.username(), op[0], op[1], 3 + (w % 5), 40 + (w % 60), 20,
+                            (p.realmIndex() + 1) * 100, 12 + w * 7);
+                }
+
+                // 6) 武器：先记一笔兑换消耗（进背包），再装备（换算战力）
+                if (p.weapon() != null) {
+                    List<Map<String, Object>> items = jdbcTemplate.queryForList(
+                            "SELECT id, price FROM shop_item WHERE name = ? AND category = '武器' LIMIT 1",
+                            p.weapon());
+                    if (!items.isEmpty()) {
+                        Object itemId = items.get(0).get("id");
+                        Object price = items.get(0).get("price");
+                        jdbcTemplate.update("INSERT INTO shop_order "
+                                        + "(username, item_id, item_name, category, price, created_at) "
+                                        + "VALUES (?, ?, ?, '武器', ?, DATE_SUB(NOW(), INTERVAL ? DAY))",
+                                p.username(), itemId, p.weapon(), price, 20 - order);
+                        jdbcTemplate.update("INSERT INTO user_equip (username, item_id, item_name, equipped_at) "
+                                        + "VALUES (?, ?, ?, DATE_SUB(NOW(), INTERVAL ? DAY))",
+                                p.username(), itemId, p.weapon(), 18 - order);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // 演示数据失败不阻塞启动
+        }
     }
 
     /**

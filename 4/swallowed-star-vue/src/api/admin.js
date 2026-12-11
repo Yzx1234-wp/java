@@ -65,6 +65,7 @@ export async function adminLogin(username, password) {
     localStorage.setItem(SESSION_KEY, JSON.stringify({
       username: info.username || res.data.username,
       nickname: info.nickname || res.data.nickname || res.data.username,
+      avatar: info.avatar || res.data.avatar || '',
       role: info.role || 'admin'
     }))
     return true
@@ -82,6 +83,7 @@ export async function fetchAdminMe() {
     localStorage.setItem(SESSION_KEY, JSON.stringify({
       username: res.data.username,
       nickname: res.data.nickname || res.data.username,
+      avatar: res.data.avatar || '',
       role: res.data.role || 'admin'
     }))
   }
@@ -173,6 +175,7 @@ export const userApi = {
   list: (query) => request('GET', '/admin/users/list' + qs(query)),
   rename: (id, nickname) => request('PUT', '/admin/users/' + id, { nickname }),
   resetPassword: (id, password) => request('PUT', `/admin/users/${id}/password`, { password }),
+  removeAvatar: (id) => request('DELETE', `/admin/users/${id}/avatar`),
   // 切换权限：0 管理员 / 1 默认（普通修士）
   setPermission: (id, permission) => request('PUT', `/admin/users/${id}/permission`, { permission }),
   remove: (id) => request('DELETE', '/admin/users/' + id)

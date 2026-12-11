@@ -56,6 +56,7 @@ public class FriendServiceImpl implements FriendService {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("username", u.getUsername());
             m.put("nickname", u.getNickname() == null || u.getNickname().isBlank() ? u.getUsername() : u.getNickname());
+            m.put("avatar", u.getAvatar());
             m.put("isFriend", isFriend(u.getUsername(), me));
             FriendRequest req = findRequest(u.getUsername(), me);
             m.put("requestStatus", req == null ? null : req.getStatus());
@@ -155,6 +156,7 @@ public class FriendServiceImpl implements FriendService {
             User u = userMapper.selectOne(Wrappers.<User>lambdaQuery().eq(User::getUsername, f.getFriend()));
             m.put("nickname", u == null || u.getNickname() == null || u.getNickname().isBlank()
                     ? f.getFriend() : u.getNickname());
+            m.put("avatar", u == null ? null : u.getAvatar());
             out.add(m);
         }
         return out;
@@ -273,11 +275,18 @@ public class FriendServiceImpl implements FriendService {
         if (r.getFromUser().equals(me)) {
             m.put("user", r.getToUser());
             m.put("userNickname", nicknameOf(r.getToUser()));
+            m.put("userAvatar", avatarOf(r.getToUser()));
         } else {
             m.put("user", r.getFromUser());
             m.put("userNickname", nicknameOf(r.getFromUser()));
+            m.put("userAvatar", avatarOf(r.getFromUser()));
         }
         return m;
+    }
+
+    private String avatarOf(String username) {
+        User u = userMapper.selectOne(Wrappers.<User>lambdaQuery().eq(User::getUsername, username));
+        return u == null ? null : u.getAvatar();
     }
 
     private String nicknameOf(String username) {

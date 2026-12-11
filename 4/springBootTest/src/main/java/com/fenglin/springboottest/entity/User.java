@@ -23,6 +23,9 @@ public class User {
     /** 昵称 */
     private String nickname;
 
+    /** 头像（图片 data URI，限制 JPG/PNG/WebP，最大 1MB） */
+    private String avatar;
+
     /** 权限：0 管理员 / 1 默认（普通修士），注册用户默认 1 */
     private Integer permission;
 

@@ -24,7 +24,7 @@
     <span class="clock">{{ clock }}</span>
 
     <div class="nav-user">
-      <span class="avatar">{{ avatarChar }}</span>
+      <UserAvatar class="avatar" :avatar="selfAvatar" :name="nickname" />
       <span class="name">{{ nickname }}</span>
       <span class="points-chip" title="查看我的主页" @click="router.push('/profile')">✦ {{ myPoints }}</span>
       <button v-if="isAdmin" class="btn-admin" @click="goAdmin">
@@ -219,6 +219,7 @@
 </template>
 
 <script setup>
+import UserAvatar from '../components/UserAvatar.vue'
 import { onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getSession, fetchMe, logout } from '../composables/useAuth.js'
@@ -235,6 +236,7 @@ const session = getSession()
 const isAdmin = ref(!!(session && session.permission === 0))
 const nickname = ref((session && (session.nickname || session.username)) || '无名修士')
 const avatarChar = ref((nickname.value || '荒')[0])
+const selfAvatar = ref((session && session.avatar) || '')
 const myPoints = ref(0)
 const clock = ref('')
 let timer = null
@@ -243,6 +245,7 @@ let timer = null
 const navs = [
   { key: 'home', label: '功法首页' },
   { key: 'characters', label: '人物介绍' },
+  { key: 'leaderboard', label: '全服排行榜' },
   { key: 'realms', label: '秘境首页' },
   { key: 'quests', label: '任务接取' },
   { key: 'shop', label: '商店兑换' },
@@ -250,6 +253,7 @@ const navs = [
   { key: 'cultivation', label: '修炼境界' },
   { key: 'friends', label: '好友' },
   { key: 'battle', label: '大荒斗法' },
+  { key: 'daily', label: '每日签到' },
   { key: 'profile', label: '我的主页' }
 ]
 const activeNav = ref('home')
@@ -257,6 +261,10 @@ const activeNav = ref('home')
 function onNav(item) {
   if (item.key === 'characters') {
     router.push('/characters')
+    return
+  }
+  if (item.key === 'leaderboard') {
+    router.push('/leaderboard')
     return
   }
   if (item.key === 'realms') {
@@ -285,6 +293,10 @@ function onNav(item) {
   }
   if (item.key === 'battle') {
     router.push('/battle')
+    return
+  }
+  if (item.key === 'daily') {
+    router.push('/daily')
     return
   }
   if (item.key === 'profile') {
@@ -463,6 +475,7 @@ onMounted(async () => {
   }
   nickname.value = me.nickname || me.username || nickname.value
   avatarChar.value = (nickname.value || '荒')[0]
+  selfAvatar.value = me.avatar || ''
   isAdmin.value = me.permission === 0
 
   // 导航栏总积分（失败不致命）

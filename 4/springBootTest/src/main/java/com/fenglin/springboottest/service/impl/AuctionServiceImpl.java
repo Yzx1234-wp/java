@@ -7,6 +7,8 @@ import com.fenglin.springboottest.entity.ShopOrder;
 import com.fenglin.springboottest.entity.User;
 import com.fenglin.springboottest.mapper.AuctionBidMapper;
 import com.fenglin.springboottest.mapper.AuctionLotMapper;
+import com.fenglin.springboottest.mapper.DailyCheckinMapper;
+import com.fenglin.springboottest.mapper.DailyTaskLogMapper;
 import com.fenglin.springboottest.mapper.QuestAcceptMapper;
 import com.fenglin.springboottest.mapper.RealmSignupMapper;
 import com.fenglin.springboottest.mapper.ShopOrderMapper;
@@ -45,6 +47,12 @@ public class AuctionServiceImpl implements AuctionService {
 
     @Autowired
     private RealmSignupMapper signupMapper;
+
+    @Autowired
+    private DailyCheckinMapper checkinMapper;
+
+    @Autowired
+    private DailyTaskLogMapper taskLogMapper;
 
     @Autowired
     private UserMapper userMapper;
@@ -146,8 +154,9 @@ public class AuctionServiceImpl implements AuctionService {
             throw new IllegalArgumentException("出价至少 " + minPrice + " 积分（当前价 + 加价幅度）");
         }
 
-        // 冻结校验：可用 = 累计发放 - 商店消耗 - 已冻结
-        int earned = acceptMapper.sumPoints(username) + signupMapper.sumPoints(username);
+        // 冻结校验：可用 = 累计发放（含签到/日常任务奖励） - 商店消耗 - 已冻结
+        int earned = acceptMapper.sumPoints(username) + signupMapper.sumPoints(username)
+                + checkinMapper.sumPoints(username) + taskLogMapper.sumPoints(username);
         int spent = shopOrderMapper.sumSpent(username);
         int frozenBefore = bidMapper.sumFrozen(username);
         int available = earned - spent - frozenBefore;

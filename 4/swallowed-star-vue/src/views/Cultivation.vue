@@ -13,6 +13,7 @@
     <div class="nav-menu">
       <button class="nav-item" @click="goHome">功法首页</button>
       <button class="nav-item" @click="goCharacters">人物介绍</button>
+      <button class="nav-item" @click="goLeaderboard">全服排行榜</button>
       <button class="nav-item" @click="goRealms">秘境首页</button>
       <button class="nav-item" @click="goQuests">任务接取</button>
       <button class="nav-item" @click="goShop">商店兑换</button>
@@ -20,6 +21,7 @@
       <button class="nav-item active">修炼境界</button>
       <button class="nav-item" @click="goFriends">好友</button>
       <button class="nav-item" @click="goBattle">大荒斗法</button>
+      <button class="nav-item" @click="goDaily">每日签到</button>
       <button class="nav-item" @click="goProfile">我的主页</button>
     </div>
 
@@ -27,7 +29,7 @@
     <span class="clock">{{ clock }}</span>
 
     <div class="nav-user">
-      <span class="avatar">{{ avatarChar }}</span>
+      <UserAvatar class="avatar" :avatar="selfAvatar" :name="nickname" />
       <span class="name">{{ nickname }}</span>
       <span class="points-chip" title="查看我的主页" @click="router.push('/profile')">✦ {{ myPoints }}</span>
       <button class="btn-exit" @click="goLogout">
@@ -261,6 +263,7 @@
 </template>
 
 <script setup>
+import UserAvatar from '../components/UserAvatar.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getSession, fetchMe, logout } from '../composables/useAuth.js'
@@ -275,6 +278,7 @@ const { show } = useToast()
 const session = getSession()
 const nickname = ref((session && (session.nickname || session.username)) || '无名修士')
 const avatarChar = ref((nickname.value || '荒')[0])
+const selfAvatar = ref((session && session.avatar) || '')
 const clock = ref('')
 const myPoints = ref(0)
 let timer = null
@@ -494,6 +498,7 @@ onMounted(async () => {
   }
   nickname.value = me.nickname || me.username || nickname.value
   avatarChar.value = (nickname.value || '荒')[0]
+  selfAvatar.value = me.avatar || ''
 
   try {
     const res = await pointsApi()
@@ -506,12 +511,14 @@ onBeforeUnmount(() => clearInterval(timer))
 
 const goHome = () => router.push('/home')
 const goCharacters = () => router.push('/characters')
+const goLeaderboard = () => router.push('/leaderboard')
 const goRealms = () => router.push('/realms')
 const goQuests = () => router.push('/quests')
 const goShop = () => router.push('/shop')
 const goAuction = () => router.push('/auction')
 const goFriends = () => router.push('/friends')
 const goBattle = () => router.push('/battle')
+const goDaily = () => router.push('/daily')
 const goProfile = () => router.push('/profile')
 const goLogout = () => { logout(); router.push('/login') }
 </script>

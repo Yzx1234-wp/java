@@ -13,6 +13,7 @@
     <div class="nav-menu">
       <button class="nav-item" @click="goHome">功法首页</button>
       <button class="nav-item" @click="goCharacters">人物介绍</button>
+      <button class="nav-item" @click="goLeaderboard">全服排行榜</button>
       <button class="nav-item" @click="goRealms">秘境首页</button>
       <button class="nav-item" @click="goQuests">任务接取</button>
       <button class="nav-item" @click="goShop">商店兑换</button>
@@ -20,6 +21,7 @@
       <button class="nav-item" @click="goCultivation">修炼境界</button>
       <button class="nav-item" @click="goFriends">好友</button>
       <button class="nav-item" @click="goBattle">大荒斗法</button>
+      <button class="nav-item" @click="goDaily">每日签到</button>
       <button class="nav-item" @click="goProfile">我的主页</button>
     </div>
 
@@ -27,7 +29,7 @@
     <span class="clock">{{ clock }}</span>
 
     <div class="nav-user">
-      <span class="avatar">{{ avatarChar }}</span>
+      <UserAvatar class="avatar" :avatar="selfAvatar" :name="nickname" />
       <span class="name">{{ nickname }}</span>
       <span class="points-chip" title="可用积分 · 点此查看我的主页" @click="router.push('/profile')">✦ {{ wallet.available }}</span>
       <button class="btn-exit" @click="goLogout">
@@ -323,6 +325,7 @@
 </template>
 
 <script setup>
+import UserAvatar from '../components/UserAvatar.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getSession, fetchMe, logout } from '../composables/useAuth.js'
@@ -336,6 +339,7 @@ const { show } = useToast()
 const session = getSession()
 const nickname = ref((session && (session.nickname || session.username)) || '无名修士')
 const avatarChar = ref((nickname.value || '荒')[0])
+const selfAvatar = ref((session && session.avatar) || '')
 const clock = ref('')
 let timer = null
 
@@ -541,12 +545,14 @@ function priceCls(b) {
 /* ===== 导航跳转 ===== */
 const goHome = () => router.push('/home')
 const goCharacters = () => router.push('/characters')
+const goLeaderboard = () => router.push('/leaderboard')
 const goRealms = () => router.push('/realms')
 const goQuests = () => router.push('/quests')
 const goShop = () => router.push('/shop')
 const goCultivation = () => router.push('/cultivation')
 const goFriends = () => router.push('/friends')
 const goBattle = () => router.push('/battle')
+const goDaily = () => router.push('/daily')
 const goProfile = () => router.push('/profile')
 const goLogout = async () => { await logout(); router.push('/login') }
 
@@ -566,6 +572,7 @@ onMounted(async () => {
       if (u && u.nickname) {
         nickname.value = u.nickname
         avatarChar.value = u.nickname[0]
+  selfAvatar.value = u.avatar || ''
       }
     }).catch(() => { /* 静默 */ })
   }

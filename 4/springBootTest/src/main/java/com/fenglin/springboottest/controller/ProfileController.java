@@ -1,5 +1,7 @@
 package com.fenglin.springboottest.controller;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.fenglin.springboottest.common.AvatarRules;
 import com.fenglin.springboottest.common.Result;
 import com.fenglin.springboottest.controller.dto.ProfileVO;
 import com.fenglin.springboottest.controller.dto.ShopRedeemRequest;
@@ -8,7 +10,9 @@ import com.fenglin.springboottest.service.ProfileService;
 import com.fenglin.springboottest.service.TokenStore;
 import com.fenglin.springboottest.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -109,7 +113,53 @@ public class ProfileController {
         }
     }
 
+    /** 上传 / 更换头像；avatar 传 null 恢复默认。 */
+    @PutMapping("/avatar")
+    public Result<Map<String, Object>> updateAvatar(
+            @RequestHeader(value = "Authorization", required = false) String auth,
+            @RequestBody Map<String, String> body) {
+        User user = currentUser(auth);
+        if (user == null) {
+            return Result.fail(401, "请先登录后再修改头像");
+        }
+        String avatar;
+        try {
+            avatar = AvatarRules.validate(body == null ? null : body.get("avatar"));
+        } catch (IllegalArgumentException e) {
+            return Result.fail(400, e.getMessage());
+        }
+        boolean saved = userService.update(Wrappers.<User>lambdaUpdate()
+                .eq(User::getId, user.getId()).set(User::getAvatar, avatar));
+        if (!saved) {
+            return Result.fail(500, "头像保存失败，请稍后重试");
+        }
+        return Result.ok(Map.of("avatar", avatar == null ? "" : avatar));
+    }
+
+    /** 恢复默认头像。 */
+    @DeleteMapping("/avatar")
+    public Result<Void> removeAvatar(
+            @RequestHeader(value = "Authorization", required = false) String auth) {
+        User user = currentUser(auth);
+        if (user == null) {
+            return Result.fail(401, "请先登录后再修改头像");
+        }
+        // 显式 set(null)，绕过 MyBatis-Plus 默认 NOT_NULL 策略，确保能清除头像
+        userService.update(Wrappers.<User>lambdaUpdate()
+                .eq(User::getId, user.getId()).set(User::getAvatar, null));
+        return Result.ok();
+    }
+
     /* ===== 私有辅助 ===== */
+
+    private User currentUser(String auth) {
+        String token = parseToken(auth);
+        if (token == null || token.isBlank()) {
+            return null;
+        }
+        Long uid = tokenStore.getUserId(token);
+        return uid == null ? null : userService.getById(uid);
+    }
 
     /** 由 Bearer token 解析当前账号；未登录 / 失效返回 null（TokenStore 不接受 null，必须先判空） */
     private String currentUsername(String auth) {

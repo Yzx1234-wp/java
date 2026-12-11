@@ -43,6 +43,9 @@ public class ShopServiceImpl extends ServiceImpl<ShopItemMapper, ShopItem> imple
     @Autowired
     private AuctionBidMapper auctionBidMapper;
 
+    @Autowired
+    private com.fenglin.springboottest.service.DailyService dailyService;
+
     @Override
     public List<ShopItem> search(String keyword, String category, String sortBy, String username) {
         LambdaQueryWrapper<ShopItem> q = Wrappers.lambdaQuery();
@@ -125,7 +128,8 @@ public class ShopServiceImpl extends ServiceImpl<ShopItemMapper, ShopItem> imple
     public Map<String, Object> wallet(String username) {
         int questPoints = acceptMapper.sumPoints(username);
         int realmPoints = signupMapper.sumPoints(username);
-        int earned = questPoints + realmPoints;
+        int dailyPoints = dailyService.earnedBonus(username);
+        int earned = questPoints + realmPoints + dailyPoints;
         int spent = orderMapper.sumSpent(username);
         int frozen = auctionBidMapper.sumFrozen(username);
 
@@ -133,6 +137,7 @@ public class ShopServiceImpl extends ServiceImpl<ShopItemMapper, ShopItem> imple
         m.put("username", username);
         m.put("questPoints", questPoints);
         m.put("realmPoints", realmPoints);
+        m.put("dailyPoints", dailyPoints);
         m.put("earned", earned);
         m.put("spent", spent);
         m.put("frozen", frozen);
@@ -150,7 +155,8 @@ public class ShopServiceImpl extends ServiceImpl<ShopItemMapper, ShopItem> imple
             throw new IllegalArgumentException("未找到该商品，可能已下架");
         }
         int price = nvl(item.getPrice());
-        int earned = acceptMapper.sumPoints(username) + signupMapper.sumPoints(username);
+        int earned = acceptMapper.sumPoints(username) + signupMapper.sumPoints(username)
+                + dailyService.earnedBonus(username);
         int spent = orderMapper.sumSpent(username);
         int available = earned - spent - auctionBidMapper.sumFrozen(username);
         if (available < price) {
@@ -211,7 +217,8 @@ public class ShopServiceImpl extends ServiceImpl<ShopItemMapper, ShopItem> imple
 
     /** 可用积分 = 累计发放 - 兑换消耗 - 竞拍冻结 */
     private int availablePoints(String username) {
-        int earned = acceptMapper.sumPoints(username) + signupMapper.sumPoints(username);
+        int earned = acceptMapper.sumPoints(username) + signupMapper.sumPoints(username)
+                + dailyService.earnedBonus(username);
         return Math.max(0, earned - orderMapper.sumSpent(username) - auctionBidMapper.sumFrozen(username));
     }
 

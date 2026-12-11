@@ -42,6 +42,20 @@ export function summaryApi() {
   return get('/profile/summary')
 }
 
+/** 上传 / 更换头像（data URI，null 表示恢复默认） */
+export function updateAvatarApi(avatar) {
+  return request('/profile/avatar', {
+    method: 'PUT',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ avatar: avatar || null })
+  })
+}
+
+/** 恢复默认头像 */
+export function removeAvatarApi() {
+  return request('/profile/avatar', { method: 'DELETE', headers: authHeaders() })
+}
+
 /** 我接取的任务明细 */
 export function myQuestsApi() {
   return get('/profile/quests')

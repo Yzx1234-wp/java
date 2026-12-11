@@ -6,6 +6,8 @@
   --panel-line:rgba(255,214,130,.20);
   --gold:#ffe08a;
   --gold-2:#e0a83c;
+  /* 题头渐变字的起点色（签到页 / 排行榜页标题用，原先漏定义会导致渐变失效、标题不可见） */
+  --grad-start:#fff8e2;
   --cyan:#8ce8b8;   /* 翠柳青（沿用变量名，全局翠色强调） */
   --violet:#ff9d7a; /* 朱砂（沿用变量名，全局暖色强调） */
   --text:#fdf6e3;
@@ -262,6 +264,33 @@ body{
   position:relative;padding:8px 14px;border-radius:10px;
   font-size:13.5px;color:var(--muted);cursor:pointer;letter-spacing:1px;
   border:0;background:transparent;user-select:none;transition:.2s;
+}
+
+/* ===== 导航增至 12 项（含「全服排行榜」）后的防挤压 =====
+   各页面 scoped 样式里也有一份 .nav-item 规则，故此处用 .topnav .nav-menu .nav-item
+   提高一级优先级，保证 12 项在任何宽度下都单行不折行；空间不足时逐步收窄而非换行。 */
+.topnav .nav-menu{flex-wrap:nowrap}
+.topnav .nav-menu .nav-item{white-space:nowrap;flex:0 0 auto}
+@media (max-width:1560px){
+  .topnav .nav-menu .nav-item{padding:8px 10px;font-size:13px;letter-spacing:0}
+  .topnav .nav-menu{gap:3px;margin-left:4px}
+}
+@media (max-width:1440px){
+  .topnav .clock{display:none}
+  .topnav .nav-menu .nav-item{padding:8px 8px;font-size:12.5px}
+}
+@media (max-width:1280px){
+  .topnav .nav-menu .nav-item{padding:7px 7px;font-size:12px}
+  .topnav .nav-user{gap:7px}
+}
+@media (max-width:1160px){
+  .topnav .nav-menu .nav-item{padding:7px 6px;font-size:11.5px}
+  .topnav .nav-menu{gap:1px;margin-left:2px}
+  .topnav .nav-user .name{display:none}
+}
+@media (max-width:1040px){
+  .topnav .nav-menu{overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
+  .topnav .nav-menu::-webkit-scrollbar{display:none}
 }
 .nav-item:hover{color:var(--text);background:rgba(255,255,255,.05)}
 .nav-item.active{color:var(--gold);background:rgba(255,224,138,.08)}

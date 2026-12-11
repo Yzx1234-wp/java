@@ -2,7 +2,7 @@
   <div>
     <div class="adm-page-head">
       <h2>修士账号</h2>
-      <p>共 {{ total }} 个账号 · 可改昵称、重置密码、清理账号</p>
+      <p>共 {{ total }} 个账号 · 可查看头像、清除头像、改昵称、重置密码、清理账号</p>
       <span class="grow"></span>
       <button class="adm-btn" type="button" :disabled="loading" @click="load()">刷新列表</button>
     </div>
@@ -35,12 +35,16 @@
       <template #col-username="{ row }">
         <span class="adm-name" :title="row.username">{{ row.username }}</span>
       </template>
+      <template #col-avatar="{ row }">
+        <UserAvatar class="user-avatar" :avatar="row.avatar" :name="row.nickname || row.username" :title="`${row.username} 的头像`" />
+      </template>
       <template #col-points="{ row }"><b style="color:var(--gold)" title="已完成任务 + 已完成秘境">{{ row.points }}</b></template>
       <template #col-role="{ row }">
         <span class="adm-tag" :style="row.permission === 0 ? adminTagStyle() : userTagStyle()">{{ row.permission === 0 ? '管理员' : '修士' }}</span>
       </template>
       <template #col-createdAt="{ row }"><span class="adm-muted">{{ row.createdAt || '—' }}</span></template>
       <template #actions="{ row }">
+        <button class="adm-op" type="button" :disabled="!row.avatar" @click="askClearAvatar(row)">清除头像</button>
         <button class="adm-op" type="button" @click="openRename(row)">改昵称</button>
         <button class="adm-op" type="button" @click="openPassword(row)">重置密码</button>
         <button
@@ -59,6 +63,16 @@
         >删除</button>
       </template>
     </AdminTable>
+
+    <AdminConfirm
+      :open="!!clearingAvatar"
+      title="清除头像"
+      :message="clearingAvatar ? `确定清除账号「<b>${clearingAvatar.username}</b>」的头像吗？<br><span class='warn'>该账号将恢复为昵称首字头像，此操作不可恢复。</span>` : ''"
+      confirm-text="确认清除"
+      :loading="saving"
+      @confirm="doClearAvatar"
+      @cancel="clearingAvatar = null"
+    />
 
     <AdminFormModal
       :open="rename.open"
@@ -98,6 +112,7 @@ import { onMounted, reactive, ref } from 'vue'
 import AdminTable from './components/AdminTable.vue'
 import AdminFormModal from './components/AdminFormModal.vue'
 import AdminConfirm from './components/AdminConfirm.vue'
+import UserAvatar from '../../components/UserAvatar.vue'
 import { useCrudPage } from './composables/useCrudPage.js'
 import { userApi, getAdminSession } from '../../api/admin.js'
 import { useToast } from '../../composables/useToast.js'
@@ -113,6 +128,7 @@ const {
 const columns = [
   { key: 'username', label: '账号' },
   { key: 'nickname', label: '昵称' },
+  { key: 'avatar', label: '头像', width: '70px' },
   { key: 'points', label: '已发积分', width: '84px' },
   { key: 'questCount', label: '接取任务', width: '86px' },
   { key: 'realmCount', label: '报名秘境', width: '86px' },
@@ -122,6 +138,7 @@ const columns = [
 
 const saving = ref(false)
 const deleting = ref(null)
+const clearingAvatar = ref(null)
 
 const renameFields = [{ key: 'nickname', label: '新昵称', type: 'text', required: true, maxlength: 64, placeholder: '2-64 个字符' }]
 const passwordFields = [
@@ -146,6 +163,26 @@ function openPassword(row) {
   pwd.id = row.id
   pwd.username = row.username
   pwd.form = { password: '', confirm: '' }
+}
+
+function askClearAvatar(row) {
+  if (!row.avatar) return
+  clearingAvatar.value = row
+}
+
+async function doClearAvatar() {
+  if (!clearingAvatar.value) return
+  saving.value = true
+  try {
+    await userApi.removeAvatar(clearingAvatar.value.id)
+    show('头像已清除，该修士已恢复默认头像', 'ok')
+    clearingAvatar.value = null
+    load(true)
+  } catch (e) {
+    fail(e, '清除头像失败')
+  } finally {
+    saving.value = false
+  }
 }
 
 async function doRename(data) {
@@ -235,3 +272,20 @@ function userTagStyle() {
   return { color: '#8ce8b8', borderColor: 'rgba(140,232,184,.35)', background: 'rgba(140,232,184,.1)' }
 }
 </script>
+
+<style scoped>
+.user-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  border: 1px solid rgba(255, 224, 138, .45);
+  background: rgba(255, 224, 138, .1);
+  color: var(--gold);
+  font-weight: 700;
+}
+</style>

@@ -3,6 +3,8 @@ import Login from '../views/Login.vue'
 import Register from '../views/Register.vue'
 import Home from '../views/Home.vue'
 import Characters from '../views/Characters.vue'
+// 全服排行榜 · 战力 / 积分 / 境界 / 天骄
+import Leaderboard from '../views/Leaderboard.vue'
 import Realms from '../views/Realms.vue'
 import Quests from '../views/Quests.vue'
 import Shop from '../views/Shop.vue'
@@ -11,6 +13,7 @@ import Cultivation from '../views/Cultivation.vue'
 import Friends from '../views/Friends.vue'
 import Chat from '../views/Chat.vue'
 import Battle from '../views/Battle.vue'
+import Daily from '../views/Daily.vue'
 import Profile from '../views/Profile.vue'
 import AdminLogin from '../views/admin/AdminLogin.vue'
 import AdminLayout from '../views/admin/AdminLayout.vue'
@@ -31,6 +34,8 @@ const routes = [
   { path: '/home', name: 'home', component: Home },
   // 大荒人物志 · 人物介绍页
   { path: '/characters', name: 'characters', component: Characters },
+  // 全服排行榜 · 战力 / 积分 / 境界 / 天骄（天骄双栏含人物志实力榜）
+  { path: '/leaderboard', name: 'leaderboard', component: Leaderboard },
   // 大荒秘境录 · 秘境首页
   { path: '/realms', name: 'realms', component: Realms },
   // 大荒悬赏榜 · 任务接取页
@@ -47,6 +52,8 @@ const routes = [
   { path: '/friends/chat', name: 'chat', component: Chat },
   // 大荒斗法 · 回合制对战（功法技能 / 武器杀技 / 丹药助战）
   { path: '/battle', name: 'battle', component: Battle },
+  // 每日签到 · 日常任务（签到发奖 / 任务引导玩遍模块）
+  { path: '/daily', name: 'daily', component: Daily },
   // 我的主页 · 修士名帖（积分/任务/秘境/成就/动态）
   { path: '/profile', name: 'profile', component: Profile },
   // 后台管理：登录页 + 六模块控制台
@@ -77,7 +84,7 @@ const router = createRouter({
 })
 
 // 未登录（无 token）访问前台页面跳回登录；后台页面需要独立的 admin token
-const NEED_TOKEN = ['/home', '/characters', '/realms', '/quests', '/shop', '/auction', '/cultivation', '/friends', '/friends/chat', '/battle', '/profile']
+const NEED_TOKEN = ['/home', '/characters', '/leaderboard', '/realms', '/quests', '/shop', '/auction', '/cultivation', '/friends', '/friends/chat', '/battle', '/daily', '/profile']
 router.beforeEach((to) => {
   if (NEED_TOKEN.includes(to.path) && !localStorage.getItem('ss_token')) {
     return '/login'

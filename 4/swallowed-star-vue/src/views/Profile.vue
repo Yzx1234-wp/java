@@ -13,6 +13,7 @@
     <div class="nav-menu">
       <button class="nav-item" @click="goHome">功法首页</button>
       <button class="nav-item" @click="goCharacters">人物介绍</button>
+      <button class="nav-item" @click="goLeaderboard">全服排行榜</button>
       <button class="nav-item" @click="goRealms">秘境首页</button>
       <button class="nav-item" @click="goQuests">任务接取</button>
       <button class="nav-item" @click="goShop">商店兑换</button>
@@ -20,6 +21,7 @@
       <button class="nav-item" @click="goCultivation">修炼境界</button>
       <button class="nav-item" @click="goFriends">好友</button>
       <button class="nav-item" @click="goBattle">大荒斗法</button>
+      <button class="nav-item" @click="goDaily">每日签到</button>
       <button class="nav-item active">我的主页</button>
     </div>
 
@@ -27,7 +29,7 @@
     <span class="clock">{{ clock }}</span>
 
     <div class="nav-user">
-      <span class="avatar">{{ avatarChar }}</span>
+      <UserAvatar class="avatar" :avatar="avatar" :name="nickname" />
       <span class="name">{{ nickname }}</span>
       <span class="points-chip" title="我的总积分">✦ {{ summary.totalPoints || 0 }}</span>
       <button class="btn-exit" @click="goLogout">
@@ -45,9 +47,13 @@
     <section class="profile-hero">
       <div class="hero-deco">我 的 主 页</div>
       <div class="id-card">
-        <div class="avatar-ring">
-          <span class="avatar-big">{{ avatarChar }}</span>
+        <div class="avatar-ring" :class="{ uploading: avatarSaving }" title="点击更换头像">
+          <UserAvatar class="avatar-big" :avatar="avatar" :name="nickname" />
+          <button class="avatar-edit" type="button" :disabled="avatarSaving" @click="chooseAvatar">
+            {{ avatarSaving ? '保存中…' : '更换头像' }}
+          </button>
         </div>
+        <input ref="avatarInput" class="avatar-file" type="file" accept="image/jpeg,image/png,image/webp" @change="uploadAvatar">
         <div class="id-info">
           <h2>{{ nickname }}</h2>
           <p class="id-meta">
@@ -60,6 +66,7 @@
             <span class="stat-chip">✦ {{ summary.totalPoints || 0 }} 可用积分</span>
             <span v-if="summary.spentPoints" class="stat-chip spent">宝库已兑 {{ summary.spentPoints }}</span>
             <span class="stat-chip power" :title="powerTitle">⚔ {{ combatPower }} 战力</span>
+            <button v-if="avatar" class="avatar-reset" type="button" :disabled="avatarSaving" @click="resetAvatar">恢复默认</button>
           </div>
         </div>
       </div>
@@ -263,9 +270,10 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { getSession, fetchMe, logout } from '../composables/useAuth.js'
+import { getSession, fetchMe, logout, updateSessionAvatar } from '../composables/useAuth.js'
+import UserAvatar from '../components/UserAvatar.vue'
 import { useToast } from '../composables/useToast.js'
-import { summaryApi, myQuestsApi, myRealmsApi, myBackpackApi, useItemApi } from '../api/profile.js'
+import { summaryApi, updateAvatarApi, removeAvatarApi, myQuestsApi, myRealmsApi, myBackpackApi, useItemApi } from '../api/profile.js'
 
 const router = useRouter()
 const { show } = useToast()
@@ -274,6 +282,9 @@ const { show } = useToast()
 const session = getSession()
 const nickname = ref((session && (session.nickname || session.username)) || '无名修士')
 const avatarChar = ref((nickname.value || '荒')[0])
+const avatar = ref('')
+const avatarInput = ref(null)
+const avatarSaving = ref(false)
 const clock = ref('')
 let timer = null
 
@@ -366,6 +377,81 @@ const GRADE_COLORS = {
   上古: '#8ce8b8'
 }
 
+/* ===== 头像：选择后居中裁剪为 256×256，再上传到后端用户表 ===== */
+function chooseAvatar() {
+  if (!avatarSaving.value) avatarInput.value?.click()
+}
+
+/** 使用 canvas 压缩图片，避免把手机原图直接写入数据库；输出 JPEG data URI。 */
+function compressAvatar(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      try {
+        const side = Math.min(img.naturalWidth, img.naturalHeight)
+        if (!side) throw new Error('无法读取图片尺寸')
+        const canvas = document.createElement('canvas')
+        canvas.width = 256
+        canvas.height = 256
+        const ctx = canvas.getContext('2d')
+        ctx.fillStyle = '#1a150c'
+        ctx.fillRect(0, 0, 256, 256)
+        ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2,
+          side, side, 0, 0, 256, 256)
+        resolve(canvas.toDataURL('image/jpeg', 0.88))
+      } catch (e) {
+        reject(e)
+      } finally {
+        URL.revokeObjectURL(url)
+      }
+    }
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('图片读取失败，请更换图片')) }
+    img.src = url
+  })
+}
+
+async function uploadAvatar(event) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file || avatarSaving.value) return
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    show('仅支持 JPG、PNG 或 WebP 图片', 'err')
+    return
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    show('原图不能超过 10MB，请更换图片', 'err')
+    return
+  }
+  avatarSaving.value = true
+  try {
+    const data = await compressAvatar(file)
+    const res = await updateAvatarApi(data)
+    avatar.value = (res.data && res.data.avatar) || data
+    updateSessionAvatar(avatar.value)
+    show('头像已更换并保存', 'ok')
+  } catch (e) {
+    show(e.message || '头像保存失败，请稍后重试', 'err')
+  } finally {
+    avatarSaving.value = false
+  }
+}
+
+async function resetAvatar() {
+  if (avatarSaving.value) return
+  avatarSaving.value = true
+  try {
+    await removeAvatarApi()
+    avatar.value = ''
+    updateSessionAvatar('')
+    show('已恢复默认头像', 'ok')
+  } catch (e) {
+    show(e.message || '恢复失败，请稍后重试', 'err')
+  } finally {
+    avatarSaving.value = false
+  }
+}
+
 /* ===== 数据加载 ===== */
 async function loadSummary() {
   const res = await summaryApi()
@@ -374,6 +460,7 @@ async function loadSummary() {
   const me = res.data || {}
   nickname.value = me.nickname || me.username || nickname.value
   avatarChar.value = (nickname.value || '荒')[0]
+  avatar.value = me.avatar || ''
 }
 
 async function loadLists() {
@@ -454,6 +541,7 @@ onBeforeUnmount(() => clearInterval(timer))
 
 const goHome = () => router.push('/home')
 const goCharacters = () => router.push('/characters')
+const goLeaderboard = () => router.push('/leaderboard')
 const goRealms = () => router.push('/realms')
 const goQuests = () => router.push('/quests')
 const goShop = () => router.push('/shop')
@@ -461,6 +549,7 @@ const goAuction = () => router.push('/auction')
 const goCultivation = () => router.push('/cultivation')
 const goFriends = () => router.push('/friends')
 const goBattle = () => router.push('/battle')
+const goDaily = () => router.push('/daily')
 const goLogout = () => { logout(); router.push('/login') }
 </script>
 
@@ -503,16 +592,30 @@ const goLogout = () => { logout(); router.push('/login') }
   box-shadow:var(--shadow);
 }
 .avatar-ring{
-  width:86px;height:86px;flex:none;border-radius:50%;
-  padding:3px;
+  width:86px;height:86px;flex:none;border-radius:50%;position:relative;
+  padding:3px;cursor:pointer;
   background:conic-gradient(from 120deg,var(--gold),rgba(140,232,184,.5),var(--gold));
 }
+.avatar-ring.uploading{opacity:.65;cursor:wait}
 .avatar-big{
-  width:100%;height:100%;border-radius:50%;
+  width:100%;height:100%;border-radius:50%;object-fit:cover;
   display:flex;align-items:center;justify-content:center;
   font-size:36px;font-weight:800;color:var(--gold);
   background:rgba(26,21,12,.92);
 }
+.avatar-edit{
+  position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);
+  white-space:nowrap;border:1px solid rgba(255,224,138,.5);border-radius:999px;
+  padding:3px 10px;font-size:11px;color:var(--gold);cursor:pointer;
+  background:#241c0e;box-shadow:0 3px 12px rgba(0,0,0,.4);
+}
+.avatar-edit:hover{border-color:var(--gold);background:#342814}
+.avatar-file{display:none}
+.avatar-reset{
+  border:0;background:transparent;color:var(--muted);font-size:11px;
+  cursor:pointer;padding:4px 2px;white-space:nowrap;
+}
+.avatar-reset:hover{color:var(--gold)}
 .id-info h2{
   font-size:24px;letter-spacing:4px;font-weight:800;
   background:linear-gradient(90deg,#fff,var(--gold));

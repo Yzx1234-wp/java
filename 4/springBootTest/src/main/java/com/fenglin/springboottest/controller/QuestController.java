@@ -52,6 +52,9 @@ public class QuestController {
     @Autowired
     private AuctionService auctionService;
 
+    @Autowired
+    private com.fenglin.springboottest.service.DailyService dailyService;
+
     /**
      * 任务检索
      *
@@ -104,7 +107,8 @@ public class QuestController {
         int realmPoints = signupMapper.sumPoints(username);
         int spent = shopService.spentPoints(username);
         int frozen = auctionService.frozenPoints(username);
-        int earned = questPoints + realmPoints;
+        int dailyBonus = dailyService.earnedBonus(username);
+        int earned = questPoints + realmPoints + dailyBonus;
         return Result.ok(Map.of(
                 "username", username,
                 "points", Math.max(0, earned - spent - frozen),
@@ -112,7 +116,8 @@ public class QuestController {
                 "spent", spent,
                 "frozen", frozen,
                 "questPoints", questPoints,
-                "realmPoints", realmPoints));
+                "realmPoints", realmPoints,
+                "dailyPoints", dailyBonus));
     }
 
     /** 我的接取列表（需登录） */

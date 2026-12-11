@@ -50,7 +50,7 @@
         </button>
 
         <span class="adm-chip">
-          <span class="av">{{ avatarChar }}</span>
+          <UserAvatar class="av" :avatar="adminAvatar" :name="adminName" />
           {{ adminName }}
         </span>
 
@@ -72,6 +72,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import UserAvatar from '../../components/UserAvatar.vue'
 import { adminLogout, adminOverviewApi, fetchAdminMe, getAdminSession } from '../../api/admin.js'
 import { useToast } from '../../composables/useToast.js'
 import './admin.css'
@@ -107,15 +108,21 @@ const menus = [
 const counts = reactive({})
 
 const adminName = ref('管理员')
-const avatarChar = computed(() => (adminName.value || '管').trim().slice(0, 1))
+const adminAvatar = ref('')
 const pageTitle = computed(() => route.meta.title || '后台管理')
 
 onMounted(async () => {
   const s = getAdminSession()
-  if (s) adminName.value = s.nickname || s.username
+  if (s) {
+    adminName.value = s.nickname || s.username
+    adminAvatar.value = s.avatar || ''
+  }
   try {
     const me = await fetchAdminMe()
-    if (me) adminName.value = me.nickname || me.username
+    if (me) {
+      adminName.value = me.nickname || me.username
+      adminAvatar.value = me.avatar || ''
+    }
   } catch (e) {
     adminLogout()
     show(e.message || '登录已失效，请重新登录', 'err')

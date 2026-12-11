@@ -702,3 +702,166 @@
 - 已实测：eslint 全项目 0 error 0 warning；vite build 通过（88 模块）；
   代理登录 code=0；favicon 200；乱码 0。
 - 坑：Vite 每次改配置会生成 `vite.config.js.timestamp-*.mjs` 临时文件，已加入 .gitignore 并清理。
+
+## 33. 每日签到 + 日常任务（2026-12-11 新增）
+
+导航增至 **11 项**，在「大荒斗法」与「我的主页」之间插入「每日签到」→ `/daily`（`ss_token` 守卫）。
+定位：签到发积分、日常任务引导玩遍各模块（参悟/吐纳/悬赏/秘境/宝库/斗法/论道/竞拍）。
+
+### 规则
+- **签到**：每账号每日一次；连续签到积分递增 `10 + (n-1)*5`，单日上限 60；
+  每满 7 天额外 +30（里程碑）。断签（最近一次不是昨天）连续天数归 1。
+- **日常任务**：8 项 `common/DailyQuests.TASKS`（comprehend 15 / meditate 10 / quest 15 /
+  realm 15 / shop 10 / battle 20 / chat 10 / auction 15）。**服务端按行为表当日记录自动判定完成**
+  （gongfa_comprehend / cultivation_log(MEDITATE) / quest_accept / realm_signup / shop_order /
+  battle_log / chat_message(sender) / auction_bid），完成后本人点「领取」发积分，每任务每日一次。
+- **积分口径升级**：签到 + 任务奖励计入 `earned`（与任务/秘境发放同源），
+  可用积分 = earned(任务+秘境+签到+任务奖励) − 商店消耗 − 竞拍冻结。
+
+### 数据结构（schema.sql 第 17 节，CREATE IF NOT EXISTS，老库免迁移）
+- `daily_checkin`：username + checkin_date(uk) + streak + points，签到积分账本；
+- `daily_task_log`：username + task_code + task_date(uk) + points，任务领取账本。
+
+### 后端
+- `common/DailyQuests`（签到/任务规则唯一事实源：BASE 10 / STEP 5 / CAP 60 / STREAK7_BONUS 30，8 项任务定义含 code/name/desc/icon/route/points/checkKind）；
+- `entity/DailyCheckin|DailyTaskLog` + `mapper/DailyCheckinMapper|DailyTaskLogMapper`（各含 sumPoints）；
+- `service/DailyService(+Impl)`：overview（签到状态/连续天数/今日积分/七日里程碑 + 任务列表 done/claimable/claimed + 汇总）、
+  checkin（防重复、连续天数、7 天奖励，@Transactional）、claim（校验今日已完成 + 防重复领取）、earnedBonus；
+  行为完成判定走 JdbcTemplate 参数化 SQL（不改动业务 mapper）；
+- `controller/DailyController`：GET `/api/daily/overview`、POST `/api/daily/checkin`、POST `/api/daily/claim` {code}，
+  全部需登录（TokenStore 判空）；
+- **积分接入 4 处**：QuestController.points（新增 dailyPoints 字段）、ProfileServiceImpl.summary、
+  ShopServiceImpl.wallet/redeem/availablePoints、AuctionServiceImpl.placeBid（此处只注入两个新 Mapper，避免循环依赖）。
+
+### 前端
+- `api/daily.js`（overview/checkin/claim）；`views/Daily.vue`（金色玄幻风：签到卡连续天数大字+七日进度格+签到按钮、
+  今日奖励/七七之期标记、8 张任务卡（图标/积分/状态胶囊/「去完成」跳转/「领取」）、进度条、底部积分账本）；
+- 路由 `/daily`（NEED_TOKEN）；**11 个前台页面导航全部插入「每日签到」**（普通页/active 态页/Home 数组式三种写法分别处理）。
+
+### 已实测（2026-12-11）
+- 后端 mvn clean package（旧 java 进程占 jar 需先 Stop-Process 再打包）重启 8081；curl 全链路 PASS：
+  签到 +10 → 重复签到拒绝 → 未完成领取拒绝 → 吐纳后 done/claimable 正确 → 领取 +10 → 重复领取拒绝；
+  造 6 天历史签到 → 今日第七天 streak=7 +40 +30 里程碑=70 正确；断签重置 streak 0→1；
+  三处积分口径一致（quests/points、shop/wallet、profile/summary 的 earned 同步增长，dailyPoints 正确）；未登录 401；无效任务码拒绝；
+- 前端 eslint 0 error、vite build 通过（91 模块）；无头 Chrome+CDP 脚本 `uitest-daily.mjs` **13 项全 PASS**——
+  导航 11 项且高亮、签到卡/8 任务卡/七日格/账本渲染、1500px 无横向溢出、点击签到变「今日已签」且积分 3760→3770、
+  「去完成」跳转 /cultivation、JS 异常 0；截图 outputs/每日签到-{页面,已签}.png；
+- **11 页导航回归**（脚本 `uitest-daily-nav.mjs`）**45 项全 PASS**：11 个前台页逐页核对——导航均为 11 项、
+  均含「每日签到」入口、active 高亮逐页准确（含 Battle/Profile 的 active 态写法）、
+  1500/1366/1200/1024 四档宽度零横向溢出、全站 JS 异常 0（证实批量注入未踩 active 态坑）；
+- 测试数据（admin 签到/任务/吐纳记录）已全部清理，库内无残留（积分回到 earned 4600 / 可用 3760）。
+
+## 34. 全服排行榜（2026-12-11 新增）
+
+导航增至 **12 项**，在「人物介绍」后插入「全服排行榜」→ `/leaderboard`（`ss_token` 守卫）。
+定位：把已有的战力 / 积分 / 境界 / 战绩数据聚合成四个榜，另附人物志天骄榜，一览全服高低。
+
+### 四个榜与口径（全部复用既有数据，未新增业务表）
+- **战力榜**：境界基础 `(realm_index+1)×100` + 装备武器（`ItemEffects.weaponPower(grade)`）+ 生效丹药增益，
+  与 `/api/profile/power` 的 `total` 严格同源；
+- **积分榜**：按**历史累计获得**排名（`quest_accept` + `realm_signup` 的 COMPLETED + `daily_checkin` + `daily_task_log`），
+  兑换消耗不减名次；行内另示「可用 = 累计 − `shop_order` 消耗」；
+- **境界榜**：`realm_index` 降序 → `total_exp` 降序 → `breakthrough_count` 降序；
+- **天骄榜（双栏）**：上为玩家综合榜，下为人物志 NPC 实力榜（`world_character.rank_score`，与人物志页右侧天骄榜同源）。
+  天骄分 = 战力×1 + 累计积分×1 + 境界×300 + 任务完成×80 + 秘境通关×120 + 斗法胜场×60；
+  段位 盖世天骄(≥12000) / 绝世天骄(≥8000) / 一方天骄(≥5000) / 后起之秀(≥2500) / 初露锋芒。
+
+### 后端
+- `common/LeaderboardRules`（天骄权重、段位、limit 收敛的唯一事实源，含 scoreBreakdown 供前端展示「凭什么排名」）；
+- `mapper/LeaderboardMapper`：用户 / 修炼档案 / 累计积分（四源 UNION）/ 消耗 / 任务完成 / 秘境通关 / 斗法胜场 /
+  装备武器 / 生效丹药 / 人物志榜，全部聚合 SQL，一次取回（不逐用户查库）；
+- `service/LeaderboardService(+Impl)`：组装四榜 + 每榜名次（在**完整**榜单计算，不受 limit 截断）+ 全站统计 + 我的名次；
+- `controller/LeaderboardController`：`GET /api/leaderboard/overview?limit=50`（默认 50，上限 100），需登录（TokenStore 判空）；
+- `common/ItemEffects#weaponPower(grade)` 抽出复用（`of()` 同步改为调用它，口径单点）。
+
+### 演示修士（幂等种子）
+- `DataInitializer.seedDemoRankPlayers()`：首次启动灌入 12 位修士（`yejingchen` 叶惊尘 / `luoqingshuang` 洛青霜 /
+  `chutiankuo` 楚天阔 … 密码同 `123456`），已存在则跳过；
+- **积分不是写死字段**：全部由真实账本产生（`quest_accept` 已完成、`realm_signup` 已通关、`shop_order` 武器消耗），
+  与个人主页 / 钱包口径完全一致，删记录即回退；配套 `user_cultivation` 境界、`user_equip` 装备、`battle_log` 胜场。
+
+### 前端
+- `api/leaderboard.js`（overview）；`views/Leaderboard.vue`：
+  题头（暗晕底衬保证亮背景可读）+ 全站概览 4 卡 + 四页签（带我的名次胶囊）+ 我的名次卡（四维名次+天骄分解）+
+  榜单行（魁/亚/季徽章、段位胶囊、口径副行、金色实力条、我的行翠色高亮）+ 天骄页签下人物志 NPC 卡片栏 + 口径说明；
+- 路由 `/leaderboard`（NEED_TOKEN）；**12 个前台页面导航全部插入**（普通页 / Characters 的 active 态 / Home 数组式分别处理）。
+
+### 顺带修掉的两个全局问题
+- `--grad-start` 从未定义 → 签到页与排行榜题头的渐变字 `background-clip:text` 失效、标题**完全不可见**；
+  已在 `style.css :root` 补 `--grad-start:#fff8e2`（签到页一并恢复）；
+- 导航增至 12 项后 1500/1366/1280 下按钮被压缩**折成 2~3 行**；已在 style.css 用
+  `.topnav .nav-menu .nav-item{white-space:nowrap;flex:0 0 auto}`（更高优先级压过各页 scoped 规则）+ 1560/1440/1280/1160/1040 五档渐进收窄，1040 以下菜单横向滚动兜底。
+
+### 已实测（2026-12-11）
+- 后端 `/api/leaderboard/overview` **34 项全 PASS**：四榜条数 13、四榜排序正确、名次连续 1..13、
+  我的战力=profile/power.total、我的累计积分=wallet.earned=profile.earnedPoints、我的可用=wallet.available、
+  叶惊尘战力 2300（1700 基础+600 星辰剑）/ 累计积分 7000（任务 4800+秘境 2200）/ 消耗 480 / 天骄 16260 分、
+  天骄公式逐项吻合、人物志 20 位按实力降序、未登录 401、limit=3 / 999→100 / -5→50 收敛正确；
+- 前端 eslint 0 error、vite build 通过（94 模块）；CDP `uitest-leaderboard.mjs` **30 项全 PASS**：
+  导航 12 项且高亮、四页签渲染、概览 4 卡、我的名次 4 项、战力榜 13 行、魁/亚/季徽章、榜首 2,300、
+  我的行高亮、切积分榜（单位=累计积分 / 榜首 7,000 / 行内可用）、切境界榜（第 17 境 / 准仙帝）、
+  切天骄榜（13 个段位胶囊、首位盖世天骄、人物志 20 卡、首位石昊、4 条口径说明）、
+  1500/1366/1200/1024 零横向溢出、760 窄屏折叠、导航跳转 /daily、JS 异常 0；
+  截图 `outputs/排行榜-{战力榜,积分榜,境界榜,天骄榜,人物志天骄,窄屏}.png`；
+- 13 个前台页面导航回归（`uitest-lb-nav.mjs`）**66 项全 PASS**：每页 12 项、含入口、active 准确、导航单行、1500/1200 零溢出、JS 异常 0。
+
+## 35. 我的主页更换头像 + 后台头像管理（2026-12-11 新增）
+
+### 用户侧
+- 我的主页大头像和顶部导航头像均显示用户自定义图片；点击大头像或「更换头像」选择图片。
+- 支持 JPG / PNG / WebP，原图上限 10MB；浏览器用 canvas 居中裁剪并压缩为 256×256 JPEG data URI 后上传。
+- 名帖信息行新增「恢复默认」，清除后回退昵称首字头像；上传中按钮禁用，成功/失败有 toast。
+- 头像与账号绑定，刷新、退出重新登录后仍保留。
+
+### 后端
+- `star_user` 新增 `avatar MEDIUMTEXT`，`schema.sql` 启动自动补列（老库幂等迁移）。
+- `common/AvatarRules`：唯一头像校验规则，仅允许 JPG/PNG/WebP data URI，解码后 ≤1MB，
+  校验 Base64 和文件魔数，拒绝伪造后缀、外链 URL、空内容。
+- `PUT /api/profile/avatar` {avatar} 上传/更换（null 恢复默认）、`DELETE /api/profile/avatar` 恢复默认；
+  `GET /api/profile/summary` 返回 avatar；未登录 401。
+- **关键坑**：MyBatis-Plus 默认 NOT_NULL 策略会忽略 set(null)，清头像必须用
+  `Wrappers.<User>lambdaUpdate().eq(User::getId,id).set(User::getAvatar,null)`，不能 updateById(null)。
+
+### 后台联动
+- `GET /api/admin/users/list` 的 AdminUserVO 返回 avatar；用户管理新增头像缩略图列，
+  无图时显示昵称首字；操作列新增「清除头像」，二次确认后调 `DELETE /api/admin/users/{id}/avatar`。
+- 清除接口需管理员 Bearer token（普通用户 403），支持清除管理员自己的头像以便处理违规图片。
+
+### 已实测
+- 后端 mvn package 通过并重启 8081；接口脚本 `test_avatar_api.py` **14/14 PASS**：
+  未登录 401、伪造 PNG 拒绝、外链拒绝、PNG 上传、summary 返回、重新登录保留、
+  后台列表返回、普通用户清头像 403、管理员清除、清除后 null、用户恢复默认、临时账号清理。
+- 前端 eslint 0 error、vite build 通过（95 模块）；CDP `uitest-avatar.mjs` **14/14 PASS**：
+  真实文件选择上传、主页/导航头像同步、恢复默认按钮、后端保存、刷新保留、1500px 无溢出、
+  后台缩略图、二次确认清除、用户端同步默认；截图 `outputs/我的主页-更换头像.png`、
+  `outputs/后台管理-修士头像.png`。
+- 所有临时测试账号已删除，无测试头像残留；用户原有头像未被改动。
+
+## 36. 头像全站同步（2026-12-11）
+
+### 统一组件与会话
+- 新增 `components/UserAvatar.vue`：真实 avatar → 昵称首字回退，图片加载失败自动回退；
+  导航、主页、好友、聊天、排行榜、斗法、后台统一使用，避免各页策略不一致。
+- `useAuth.js` 登录与 `/auth/me` 均缓存 avatar；主页更换/恢复头像后调用 `updateSessionAvatar`
+  同步本地会话，导航不会继续显示旧图。
+- Friends 原先按 username 哈希选 `/avatars/*.jpg` 的逻辑已移除，未设置头像时统一显示昵称首字。
+
+### 接口透传
+- `LoginResponse` 新增 avatar，`/api/auth/login|me` 返回真实头像。
+- 好友搜索、好友列表新增 avatar；好友申请新增 userAvatar。
+- `LeaderboardMapper.allUsers` 查询 avatar，榜单 Row/toMap 透传（含 me 与四个榜）。
+- `BattleServiceImpl.playerPanel` 不再返回昵称首字，改返回真实 avatar；大厅与战斗面板同源。
+- `/api/admin/me` 返回 avatar，后台登录会话与顶栏同步；后台登录响应也缓存 avatar。
+
+### 页面覆盖
+- 13 个前台页面导航：首页、人物、排行榜、秘境、任务、商店、拍卖、修炼、好友、斗法、签到、主页、聊天。
+- 好友搜索 / 收到的申请 / 好友列表 / 聊天对象 / 排行榜我的名次与榜单行 / 斗法大厅与战斗我方 /
+  我的主页 / 后台顶栏 / 后台修士账号列表。
+- NPC 人物志头像、斗法敌方立绘属于固定内容，不随用户头像变化。
+
+### 已实测
+- 接口 `test_avatar_sync.py` **15/15 PASS**：login/me、头像上传、好友申请 userAvatar、
+  好友列表/搜索 avatar、排行榜行、斗法大厅/战斗、后台管理员信息；临时账号及好友关系已清理。
+- CDP `uitest-avatar-sync.mjs` **22/22 PASS**：13 页导航真实头像、好友列表/搜索、聊天对象、
+  排行榜图片加载、斗法大厅/战斗、后台用户头像；截图 `outputs/全站头像-{好友,聊天,排行榜,斗法}.png`。
+- 前端 eslint **0 error / 0 warning**、vite build 通过（97 模块）；后端 package 通过并重启 8081。

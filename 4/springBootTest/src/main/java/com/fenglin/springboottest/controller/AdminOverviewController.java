@@ -114,6 +114,7 @@ public class AdminOverviewController {
         m.put("id", admin.getId());
         m.put("username", admin.getUsername());
         m.put("nickname", admin.getNickname());
+        m.put("avatar", admin.getAvatar());
         m.put("createdAt", admin.getCreatedAt() == null ? null : admin.getCreatedAt().format(DATETIME));
         m.put("role", "admin");
         return Result.ok(m);

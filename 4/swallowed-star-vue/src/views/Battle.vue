@@ -13,6 +13,7 @@
     <div class="nav-menu">
       <button class="nav-item" @click="goHome">功法首页</button>
       <button class="nav-item" @click="goCharacters">人物介绍</button>
+      <button class="nav-item" @click="goLeaderboard">全服排行榜</button>
       <button class="nav-item" @click="goRealms">秘境首页</button>
       <button class="nav-item" @click="goQuests">任务接取</button>
       <button class="nav-item" @click="goShop">商店兑换</button>
@@ -20,6 +21,7 @@
       <button class="nav-item" @click="goCultivation">修炼境界</button>
       <button class="nav-item" @click="goFriends">好友</button>
       <button class="nav-item active">大荒斗法</button>
+      <button class="nav-item" @click="goDaily">每日签到</button>
       <button class="nav-item" @click="goProfile">我的主页</button>
     </div>
 
@@ -27,7 +29,7 @@
     <span class="clock">{{ clock }}</span>
 
     <div class="nav-user">
-      <span class="avatar">{{ avatarChar }}</span>
+      <UserAvatar class="avatar" :avatar="selfAvatar" :name="nickname" />
       <span class="name">{{ nickname }}</span>
       <span class="points-chip" title="查看我的主页" @click="router.push('/profile')">✦ {{ myPoints }}</span>
       <button class="btn-exit" @click="goLogout">
@@ -52,7 +54,7 @@
 
       <!-- 我的面板 -->
       <section class="me-panel">
-        <div class="me-avatar" :style="meAvatarStyle">{{ me.avatar || '荒' }}</div>
+        <UserAvatar class="me-avatar" :style="meAvatarStyle" :avatar="me.avatar" :name="me.nickname || nickname" />
         <div class="me-info">
           <b>{{ me.nickname || nickname }}</b>
           <span>{{ me.realmName || '搬血' }}境 · 攻击 {{ me.attack || 0 }} · 血量 {{ me.maxHp || 0 }}</span>
@@ -126,7 +128,7 @@
       <div class="arena">
         <!-- 我方 -->
         <div class="fighter" :class="[playerAnimClass, { hurtFx: playerHit, healFx: playerHeal }]" :style="playerSideStyle">
-          <div class="f-avatar" :style="meAvatarStyle">{{ st.player?.avatar || '荒' }}</div>
+          <UserAvatar class="f-avatar" :style="meAvatarStyle" :avatar="st.player?.avatar" :name="st.player?.nickname || nickname" />
           <b class="f-name">{{ st.player?.nickname }}</b>
           <span class="f-sub">{{ st.player?.realmName }}境 · 攻击 {{ st.player?.attack }}</span>
           <div class="hp-bar"><div class="hp-fill mine" :style="{ width: playerHpPct + '%' }"></div><span class="hp-num">{{ localHp }} / {{ st.player?.maxHp }}</span></div>
@@ -235,6 +237,7 @@
 </template>
 
 <script setup>
+import UserAvatar from '../components/UserAvatar.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getSession, fetchMe, logout } from '../composables/useAuth.js'
@@ -246,6 +249,7 @@ const router = useRouter()
 const session = getSession()
 const nickname = ref((session && (session.nickname || session.username)) || '无名修士')
 const avatarChar = ref((nickname.value || '荒')[0])
+const selfAvatar = ref((session && session.avatar) || '')
 const myPoints = ref(0)
 const clock = ref('')
 let timer = null
@@ -539,6 +543,7 @@ onMounted(async () => {
   }
   nickname.value = meRes.nickname || meRes.username || nickname.value
   avatarChar.value = (nickname.value || '荒')[0]
+  selfAvatar.value = meRes.avatar || ''
   myPoints.value = meRes.points ?? myPoints.value
   await loadLobby()
   loadLogs()
@@ -548,12 +553,14 @@ onBeforeUnmount(() => clearInterval(timer))
 
 const goHome = () => router.push('/home')
 const goCharacters = () => router.push('/characters')
+const goLeaderboard = () => router.push('/leaderboard')
 const goRealms = () => router.push('/realms')
 const goQuests = () => router.push('/quests')
 const goShop = () => router.push('/shop')
 const goAuction = () => router.push('/auction')
 const goCultivation = () => router.push('/cultivation')
 const goFriends = () => router.push('/friends')
+const goDaily = () => router.push('/daily')
 const goProfile = () => router.push('/profile')
 const goLogout = () => { logout(); router.push('/login') }
 </script>
